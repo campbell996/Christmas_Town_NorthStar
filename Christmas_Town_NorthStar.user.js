@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      2.4.0
+// @version      2.4.1
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -14,7 +14,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='2.4.0',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
+ var VERSION='2.4.1',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -3930,8 +3930,45 @@
   styles.width=rect.width+'px';styles.height=rect.height+'px';styles['box-sizing']='border-box';
   return {className:typeof el.className==='string'?el.className:'number___UcBnj',styles};
  }
+ // Torn renders the result as a native overlay with CSS-module classes.
+ // Read exact stable class prefixes, never the generated hash suffix.
+ function nativeChestOverlay(e){
+  const tokens=String(e.className||'').trim().split(/\s+/).map(token=>token.split('___',1)[0].toLowerCase());
+  if(!tokens.includes('overlay'))return null;
+  const states=[...new Set(tokens.map(token=>({wrong:'red',exist:'orange',correct:'green'})[token]).filter(state=>['red','orange','green'].includes(state)))];
+  return {tokens,states};
+ }
+ function chestOverlayFeedback(el,scope){
+  const r=el.getBoundingClientRect(),states=new Set();
+  for(const layer of scope.querySelectorAll('[class*="overlay"]')){
+   const overlay=nativeChestOverlay(layer);
+   if(!overlay?.states.length||!isDrawn(layer)||layer.closest?.('#'+ID+'-hints-panel,#'+ID+'-panel,.items-layer'))continue;
+   const b=layer.getBoundingClientRect(),cx=b.left+b.width/2;
+   // Only a layer belonging to this displayed digit, never a shared
+   // cross-wheel decoration or an off-window/clipped result.
+   if(cx<r.left||cx>r.right||b.width>r.width*1.35||b.height>r.height*2)continue;
+   let left=Math.max(b.left,r.left),right=Math.min(b.right,r.right),top=Math.max(b.top,r.top),bottom=Math.min(b.bottom,r.bottom),visible=true;
+   for(let parent=layer;parent;parent=parent.parentElement){
+    const st=getComputedStyle(parent),box=parent.getBoundingClientRect();
+    if(st.display==='none'||st.visibility==='hidden'||st.visibility==='collapse'||Number(st.opacity)===0||parent.hidden||parent.getAttribute('aria-hidden')==='true'){visible=false;break;}
+    if(/hidden|clip|scroll|auto/.test(st.overflowX||st.overflow||'')){left=Math.max(left,box.left);right=Math.min(right,box.right);}
+    if(/hidden|clip|scroll|auto/.test(st.overflowY||st.overflow||'')){top=Math.max(top,box.top);bottom=Math.min(bottom,box.bottom);}
+    if(parent===scope)break;
+   }
+   if(!visible||Math.max(0,right-left)*Math.max(0,bottom-top)<r.width*r.height*.22)continue;
+   for(const state of overlay.states)states.add(state);
+  }
+  if(!states.size)return null;
+  // Conflicting native overlays can occur during a render transition.
+  // Wait for the native result to settle rather than guessing.
+  if(states.size!==1)return {state:null,color:'',overlay:true,artworkKeys:[],artworkSamples:[]};
+  const state=[...states][0];
+  return {state,color:decColors[state],semantic:true,overlay:true,paint:null,styles:{},artworkKeys:[],artworkSamples:[]};
+ }
  function chestSemanticState(e){
-  const raw=[e.getAttribute('data-state'),e.getAttribute('data-feedback'),e.getAttribute('data-result'),e.getAttribute('aria-label'),e.title,String(e.className)].filter(Boolean).join(' ').replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase();
+  const overlay=nativeChestOverlay(e);
+  if(overlay?.states.length)return overlay.states.length===1?overlay.states[0]:null;
+  const raw=[e.getAttribute('data-state'),e.getAttribute('data-feedback'),e.getAttribute('data-result'),e.getAttribute('aria-label'),e.title,overlay?overlay.tokens.join(' '):String(e.className).split(/\s+/).map(token=>token.split('___',1)[0]).join(' ')].filter(Boolean).join(' ').replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase();
   if(/misplaced|wrong[ _-]?position|incorrect[ _-]?position|part(?:ial|ly)[ _-]?correct|(?:^|[ _-])(?:orange|yellow|misplaced)(?:___|[ _-]|$)/.test(raw))return 'orange';
   if(/incorrect|not[ _-]?in[ _-]?code|wrong[ _-]?number|number[ _-]?wrong|absent|(?:^|[ _-])(?:red|wrong|incorrect|absent)(?:___|[ _-]|$)/.test(raw))return 'red';
   if(/(?:^|[ _-])(?:correct|green)(?:___|[ _-]|$)|correct[ _-]?position|right[ _-]?position/.test(raw))return 'green';
@@ -4008,6 +4045,7 @@
   try{const c=document.createElement('canvas');c.width=24;c.height=16;const g=c.getContext('2d',{willReadFrequently:true});if(!g)return {key,state:null};if(style.filter&&style.filter!=='none'&&'filter' in g)g.filter=style.filter;g.drawImage(img,(x1-rect.left-ox)*iw/w,(y1-rect.top-oy)*ih/h,(x2-x1)*iw/w,(y2-y1)*ih/h,0,0,24,16);return {key,state:chestPixelState(g.getImageData(0,0,24,16).data),sampled:true};}catch(_){return {key,state:null};}
  }
  function digitFeedback(el,scope,index){
+  const overlay=chestOverlayFeedback(el,scope);if(overlay)return overlay;
   const candidates=[],artworkKeys=[],artworkSamples=[];
   // Keep the raw pre-submit sample for each position, even if it was neutral
   // or not accepted as result feedback. A reused image can change pixels
@@ -4022,6 +4060,8 @@
    if(!before.artworkKeys?.includes(art.key)||changed)candidates.push({state:art.state,color:decColors[art.state],paint:null,styles:{},rank,pixel:true});
   };
   const add=(e,style,rank,semantic=null)=>{
+   // Explicit result overlays are assessed only by the scoped reader above.
+   if(nativeChestOverlay(e)?.states.length)return;
    if(!style||style.display==='none'||style.visibility==='hidden'||Number(style.opacity)===0)return;
    // The native result can be a wheel background, a gradient, an outline,
    // or a pseudo-element rather than a colour on the number itself.
@@ -4062,6 +4102,7 @@
   // as siblings of the digit columns, not descendants of a number.
   const r=el.getBoundingClientRect();
   for(const layer of Array.from(scope.querySelectorAll('*')).slice(0,240)){
+   if(nativeChestOverlay(layer)?.states.length)continue;
    if(layer===el||layer.contains(el)||el.contains(layer)||layer.matches(NATIVE_DIGIT_SELECTOR)||layer.querySelectorAll(NATIVE_DIGIT_SELECTOR).length||!isDrawn(layer))continue;
    const b=layer.getBoundingClientRect(),overlap=Math.max(0,Math.min(b.right,r.right)-Math.max(b.left,r.left))*Math.max(0,Math.min(b.bottom,r.bottom)-Math.max(b.top,r.top));
    if(overlap<r.width*r.height*.22)continue;
@@ -4281,7 +4322,7 @@
   chestFinished=true;updateChest();forgetChest(currentChestLocation);
  }
  function chestColorChanged(c,old){
-  return !!c?.state&&(!old?.state||old.state!==c.state||old.color!==c.color||(!old.semantic&&c.semantic)||JSON.stringify(old.styles||{})!==JSON.stringify(c.styles||{}));
+  return !!c?.state&&(!old?.state||old.state!==c.state||old.color!==c.color||(!old.semantic&&c.semantic)||(!old.overlay&&c.overlay)||JSON.stringify(old.styles||{})!==JSON.stringify(c.styles||{}));
  }
  function resolvePartialChest(p,snap){
   // With a consumed, matching submission, one or two reliably changed
