@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      2.5.1
+// @version      2.5.2
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -14,7 +14,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='2.5.1',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
+ var VERSION='2.5.2',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -473,19 +473,25 @@
  [data-bftd-front-ring]{position:absolute!important;display:block!important;box-sizing:border-box!important;transform:translate(-50%,-50%);border:3px solid var(--bftd-item-color)!important;border-radius:50%!important;background:none!important;pointer-events:none!important;animation:none!important;transition:none!important;box-shadow:0 0 0 1px #000,inset 0 0 0 1px #000,0 0 var(--bftd-ring-glow-blur,12px) var(--bftd-ring-glow-spread,3px) var(--bftd-ring-glow-override,var(--bftd-item-color)),inset 0 0 var(--bftd-ring-glow-inner,6px) var(--bftd-ring-glow-override,var(--bftd-item-color))!important}
  [data-bftd-front-ring][data-key="true"]{box-shadow:0 0 0 1px #000,inset 0 0 0 1px #000,0 0 var(--bftd-ring-glow-blur,12px) var(--bftd-ring-glow-key-spread,6px) var(--bftd-ring-glow-override,var(--bftd-item-color)),inset 0 0 var(--bftd-ring-glow-inner,6px) var(--bftd-ring-glow-override,var(--bftd-item-color))!important}
  [data-bftd-front-ring][data-nearest="true"],[data-bftd-front-ring][data-nearest="true"][data-key="true"]{border-width:4px!important;box-shadow:0 0 0 1px #000,inset 0 0 0 1px #000,0 0 var(--bftd-ring-glow-nearest-blur,20px) var(--bftd-ring-glow-key-spread,6px) var(--bftd-ring-glow-override,var(--bftd-item-color))!important}
- /* Visual-only gift enhancement: preserve the native item marker's dimensions,
-    coordinates, source, event handlers and existing transform. */
+ /* Draw the already-loaded native gift artwork inside its owned foreground ring.
+    The native image remains in its original layout and keeps its hit target.
+    A projected copy shares the ring transform, so there is no phase mismatch. */
  .items-layer .ct-item[data-bftd-ct-type="gift"]:not([data-bftd-ct-ring-hidden]){overflow:visible!important}
- .items-layer .ct-item[data-bftd-ct-type="gift"]:not([data-bftd-ct-ring-hidden]) img{scale:1.4;transform-origin:50% 50%}
+ .items-layer .ct-item[data-bftd-ct-type="gift"]:not([data-bftd-ct-ring-hidden]):not([data-bftd-gift-projected]) img{scale:1.4;transform-origin:50% 50%}
+ .items-layer .ct-item[data-bftd-ct-type="gift"][data-bftd-gift-projected][data-bftd-ring-projected]:not([data-bftd-ct-ring-hidden]) img{filter:opacity(0)!important}
+ [data-bftd-front-ring][data-bftd-gift-art]::before{content:"";position:absolute;left:50%;top:50%;width:82%;height:82%;transform:translate(-50%,-50%);background:var(--bftd-gift-image) center/contain no-repeat;pointer-events:none}
  /* Transform-only animation of the ring, not the item, NPC, map or compass.
-    The translated projection retains its anchor throughout the 50–100% cycle. */
- @keyframes northstarRingPulse{0%,100%{transform:scale(1)}50%{transform:scale(.5)}}
- @keyframes northstarRingPulseCentered{0%,100%{transform:translate(-50%,-50%) scale(1)}50%{transform:translate(-50%,-50%) scale(.5)}}
+    The translated projection retains its anchor throughout the 75–100% cycle. */
+ @keyframes northstarRingPulse{0%,100%{transform:scale(1)}50%{transform:scale(.75)}}
+ @keyframes northstarRingPulseCentered{0%,100%{transform:translate(-50%,-50%) scale(1)}50%{transform:translate(-50%,-50%) scale(.75)}}
+ @keyframes northstarGiftFallbackPulse{0%,100%{scale:1.4}50%{scale:1.05}}
+ html[data-bftd-ring-pulse] .items-layer .ct-item[data-bftd-ct-type="gift"]:not([data-bftd-ct-ring-hidden]):not([data-bftd-gift-projected]) img{animation:northstarGiftFallbackPulse 2s ease-in-out infinite!important}
  html[data-bftd-ring-pulse] .items-layer .ct-item[data-bftd-ct-type]:not([data-bftd-ct-ring-hidden]):not([data-bftd-ring-projected])::after{animation:northstarRingPulse 2s ease-in-out infinite!important;transform-origin:50% 50%!important}
  html[data-bftd-ring-pulse] [data-bftd-front-ring],html[data-bftd-ring-pulse] #christmastownroot .ct-user[data-bftd-npc-type]:not([data-bftd-ring-projected]):not([data-bftd-npc-position]) [data-bftd-npc-ring]{animation:northstarRingPulseCentered 2s ease-in-out infinite!important;transform-origin:50% 50%!important}
  html:not([data-bftd-ring-pulse]) .items-layer .ct-item[data-bftd-ct-type]:not([data-bftd-ct-ring-hidden])::after{transform:none!important}
  html:not([data-bftd-ring-pulse]) [data-bftd-front-ring],html:not([data-bftd-ring-pulse]) #christmastownroot .ct-user[data-bftd-npc-type] [data-bftd-npc-ring]{transform:translate(-50%,-50%)!important}
  @media(prefers-reduced-motion:reduce){
+ html[data-bftd-ring-pulse] .items-layer .ct-item[data-bftd-ct-type="gift"]:not([data-bftd-ct-ring-hidden]):not([data-bftd-gift-projected]) img{animation:none!important;scale:1.4}
  html[data-bftd-ring-pulse] .items-layer .ct-item[data-bftd-ct-type]:not([data-bftd-ct-ring-hidden]):not([data-bftd-ring-projected])::after{animation:none!important;transform:none!important}
  html[data-bftd-ring-pulse] [data-bftd-front-ring],html[data-bftd-ring-pulse] #christmastownroot .ct-user[data-bftd-npc-type]:not([data-bftd-ring-projected]):not([data-bftd-npc-position]) [data-bftd-npc-ring]{animation:none!important;transform:translate(-50%,-50%)!important}
  }
@@ -814,7 +820,7 @@
  const frontRingViewport='.map-overview,.ct-user-wrap .user-map,.user-map-container,[class*="mapViewport" i],[class*="mapOverview" i]';
  function dropFrontRing(el){
   const old=frontRingOwners.get(el);if(!old)return;
-  old.node.remove();frontRingOwners.delete(el);el.removeAttribute('data-bftd-ring-projected');
+  old.node.remove();frontRingOwners.delete(el);el.removeAttribute('data-bftd-ring-projected');el.removeAttribute('data-bftd-gift-projected');
  }
  function clearFrontRings(){
   for(const el of frontRingOwners.keys())dropFrontRing(el);
@@ -889,7 +895,17 @@
   }
   if(!color||![x,y,w,h].every(Number.isFinite)||w<=0||h<=0)return null;
   const scaleX=r.width/(el.offsetWidth||r.width/sx)/sx,scaleY=r.height/(el.offsetHeight||r.height/sy)/sy;
-  return {el,layer,color,x,y,w:w+2*offset*scaleX,h:h+2*offset*scaleY,nearest:el.dataset.bftdCtNearest==='true',key:!npc&&/Key$/.test(el.dataset.bftdCtType||'')};
+  // Read only the already-loaded image of a visible native gift, never
+  // hidden data or a new resource. Respect native visibility on the image.
+  let giftImage='';
+  if(!npc&&el.dataset.bftdCtType==='gift'){
+   const img=el.querySelector('img');
+   if(img?.complete&&img.naturalWidth>0&&frontRingVisible(img,el)){
+    const src=String(img.currentSrc||img.src||'');
+    if(/^(?:https?:|blob:|data:image\/|\/)/i.test(src)&&!/[\u0000-\u001f\u007f]/.test(src))giftImage='url('+JSON.stringify(src)+')';
+   }
+  }
+  return {el,layer,color,x,y,w:w+2*offset*scaleX,h:h+2*offset*scaleY,nearest:el.dataset.bftdCtNearest==='true',key:!npc&&/Key$/.test(el.dataset.bftdCtType||''),giftImage};
  }
  function syncFrontRings(root){
   if(!root?.querySelectorAll||!settings.showRings){clearFrontRings();return;}
@@ -919,6 +935,15 @@
    if(node.dataset.nearest!==String(p.nearest))node.dataset.nearest=String(p.nearest);
    if(node.dataset.key!==String(p.key))node.dataset.key=String(p.key);
    if(!p.el.hasAttribute('data-bftd-ring-projected'))p.el.setAttribute('data-bftd-ring-projected','');
+   // Only gift projections get artwork, and update its source only when changed.
+   if(p.giftImage){
+    if(st.getPropertyValue('--bftd-gift-image')!==p.giftImage)st.setProperty('--bftd-gift-image',p.giftImage);
+    if(!node.hasAttribute('data-bftd-gift-art'))node.setAttribute('data-bftd-gift-art','');
+    if(!p.el.hasAttribute('data-bftd-gift-projected'))p.el.setAttribute('data-bftd-gift-projected','');
+   }else{
+    if(node.hasAttribute('data-bftd-gift-art')){node.removeAttribute('data-bftd-gift-art');st.removeProperty('--bftd-gift-image');}
+    if(p.el.hasAttribute('data-bftd-gift-projected'))p.el.removeAttribute('data-bftd-gift-projected');
+   }
   }
   for(const [host,layer] of frontRingLayers)if(!hosts.get(host)||!layer.childElementCount){layer.remove();frontRingLayers.delete(host);}
  }
@@ -2368,7 +2393,7 @@
  </section>
  <section class="ct-help-block">
  <h5>Make it your own</h5>
- <ul><li><strong>Colours:</strong> change ring colours or alert sounds, or reset them.</li><li><strong>Item &amp; NPC Highlights &amp; Alerts:</strong> choose which objects to highlight, show or hide rings, adjust spacing and sound volume. Alerts play when a new eligible target is detected.</li><li><strong>Pulse rings:</strong> smoothly shrinks and expands highlights between 50% and 100% around their centre. Enabled by default; disable for static rings. Highlighted gifts are drawn 40% larger for visibility.</li><li><strong>Ring glow:</strong> enable or disable the glow and set its strength from 0–100%. It starts enabled at 100%; thin black ring edges remain even with glow off.</li><li><strong>Compass &amp; Icon Customisation:</strong> choose the NorthStar header icon, searching logo, compass frame and arrow separately. The searching logo appears only when there is no target. Choose from ten animated radar sweep styles. Radar colours follow the Floating D-pad and compass theme in Panel appearance, including Match inline theme and custom colours. Emerald Tactical is the default, and the header logo is independent. Turn the compass or target name on or off. Your choices are saved locally.</li></ul>
+ <ul><li><strong>Colours:</strong> change ring colours or alert sounds, or reset them.</li><li><strong>Item &amp; NPC Highlights &amp; Alerts:</strong> choose which objects to highlight, show or hide rings, adjust spacing and sound volume. Alerts play when a new eligible target is detected.</li><li><strong>Pulse rings:</strong> smoothly shrinks and expands highlights between 75% and 100% around their centre. Enabled by default; disable for static rings. Gift artwork is centred inside its foreground ring and pulses together with it.</li><li><strong>Ring glow:</strong> enable or disable the glow and set its strength from 0–100%. It starts enabled at 100%; thin black ring edges remain even with glow off.</li><li><strong>Compass &amp; Icon Customisation:</strong> choose the NorthStar header icon, searching logo, compass frame and arrow separately. The searching logo appears only when there is no target. Choose from ten animated radar sweep styles. Radar colours follow the Floating D-pad and compass theme in Panel appearance, including Match inline theme and custom colours. Emerald Tactical is the default, and the header logo is independent. Turn the compass or target name on or off. Your choices are saved locally.</li></ul>
  </section>
  </details>
  <details class="ct-help-topic" data-settings-subsection>
