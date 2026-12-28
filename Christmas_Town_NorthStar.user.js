@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      2.5.3
+// @version      2.5.4
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -14,7 +14,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='2.5.3',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
+ var VERSION='2.5.4',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -2145,7 +2145,11 @@
  #${ID}-panel .ct-theme-editor>label{display:flex;flex-wrap:wrap;margin:0;gap:5px;font-weight:600}
  #${ID}-panel .ct-theme-editor select{width:100%;max-width:100%;background:var(--ct-theme-field,#192b38);border-color:var(--ct-theme-border,#607c8d);color:var(--ct-theme-text,#fff)}
  #${ID}-panel .ct-theme-colours{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr));gap:5px;margin-top:8px}
- #${ID}-panel .ct-theme-colours[hidden]{display:none!important}
+ #${ID}-panel .ct-theme-colours[hidden],#${ID}-panel .ct-theme-custom-editor[hidden]{display:none!important}
+ #${ID}-panel .ct-theme-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+ #${ID}-panel .ct-theme-custom-editor{margin-top:8px}
+ #${ID}-panel .ct-theme-custom-editor button{margin-top:6px}
+ #${ID}-panel .ct-theme-actions .ct-theme-custom[aria-expanded="true"]{background:var(--ct-theme-active,#405566);border-color:var(--ct-theme-accent,#c7dfaa)}
  #${ID}-panel .ct-theme-colours label{display:flex;justify-content:space-between;gap:4px;margin:0;font-size:11px;overflow-wrap:anywhere}
  #${ID}-panel .ct-theme-colours input[type=color]{width:36px;min-width:36px;height:26px;padding:0;background:transparent;border:0}
  #${ID}-panel .ct-town-card .bftd-colour-settings .bftd-grid{grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));margin:0}
@@ -2972,55 +2976,74 @@
   if(palette)el.style.setProperty('--ct-theme-active',blendHex(palette.button,palette.accent));else el.style.removeProperty('--ct-theme-active');
  }
  function applyAppearance(){const inline=resolvePalette('inline'),floating=resolvePalette('floating');for(const el of [panel,helperSlot,inlineDpadPanel])applyThemeTo(el,inline);applyThemeTo(joystick,townPrefs.dpadMode==='inline'?inline:floating);applyThemeTo(compass,floating);}
+ // The custom entry is a display-only indicator of a saved custom theme,
+ // never a selectable dropdown choice. Editing is only via the adjacent button.
+ function appendCustomThemeIndicator(select){
+  const op=document.createElement('option');op.value='custom';op.textContent='Custom colours active';op.disabled=true;op.hidden=true;select.appendChild(op);
+ }
  const themeBox=document.createElement('section');themeBox.className='ct-theme-box';
- themeBox.innerHTML='<h4>Panel appearance</h4><div class="ct-theme-controls"></div><button type="button" class="ct-theme-reset">Reset panel themes</button>';
+ themeBox.innerHTML='<h4>Panel appearance</h4><div class="ct-theme-controls"></div><div class="ct-theme-actions"><button type="button" class="ct-theme-custom" data-theme-custom="panel" aria-expanded="false">Custom colours</button><button type="button" class="ct-theme-reset">Reset panel themes</button></div>';
  const themeControls=themeBox.querySelector('.ct-theme-controls');
  const editors=[];
+ const panelCustomButton=themeBox.querySelector('[data-theme-custom="panel"]');
+ let panelCustomOpen=false;
+ panelCustomButton.addEventListener('click',()=>{panelCustomOpen=!panelCustomOpen;panelCustomButton.setAttribute('aria-expanded',String(panelCustomOpen));for(const refresh of editors)refresh();});
  for(const [target,label] of [['inline','Inline panels'],['floating','Floating D-pad and compass']]){
   const row=document.createElement('div');row.className='ct-theme-editor';
   const name=document.createElement('label');name.textContent=label;
   const select=document.createElement('select');select.setAttribute('aria-label',label+' theme');select.dataset.themeTarget=target;
   const options=target==='floating'?[['match','Match inline theme']]:[];
   for(const [id,entry] of Object.entries(themePresets))options.push([id,entry.label]);
-  options.push(['custom','Custom colours']);
   for(const [id,title] of options){const option=document.createElement('option');option.value=id;option.textContent=title;select.appendChild(option);}
+  appendCustomThemeIndicator(select);
   name.appendChild(select);row.appendChild(name);
+  const customEditor=document.createElement('div');customEditor.className='ct-theme-custom-editor';customEditor.dataset.themeEditor=target;
+  const useCustom=document.createElement('button');useCustom.type='button';useCustom.dataset.themeApply=target;
   const fields=document.createElement('div');fields.className='ct-theme-colours';
   for(const [key,title] of paletteFields){
    if(target==='floating'&&['field','muted'].includes(key))continue;
    const label=document.createElement('label');label.textContent=title;
    const picker=document.createElement('input');picker.type='color';picker.dataset.themeColour=target+'-'+key;picker.setAttribute('aria-label',target+' '+title);
-   picker.addEventListener('input',()=>{if(!validHex(picker.value))return;appearance[target+'Custom'][key]=picker.value;persist();applyAppearance();});
+   picker.addEventListener('input',()=>{if(!validHex(picker.value))return;appearance[target+'Custom'][key]=picker.value;appearance[target]='custom';refresh();persist();applyAppearance();});
    label.appendChild(picker);fields.appendChild(label);
   }
-  row.appendChild(fields);themeControls.appendChild(row);
-  const refresh=()=>{select.value=appearance[target];fields.hidden=appearance[target]!=='custom';for(const picker of fields.querySelectorAll('[data-theme-colour]'))picker.value=appearance[target+'Custom'][picker.dataset.themeColour.slice(target.length+1)];};
+  customEditor.appendChild(fields);customEditor.appendChild(useCustom);row.appendChild(customEditor);themeControls.appendChild(row);
+  const refresh=()=>{select.value=appearance[target];customEditor.hidden=!panelCustomOpen;useCustom.disabled=appearance[target]==='custom';useCustom.textContent=useCustom.disabled?'Custom colours active':'Use custom colours';for(const picker of fields.querySelectorAll('[data-theme-colour]'))picker.value=appearance[target+'Custom'][picker.dataset.themeColour.slice(target.length+1)];};
   editors.push(refresh);
-  select.addEventListener('change',()=>{if(!validTheme(select.value,target==='floating'))return;appearance[target]=select.value;refresh();persist();applyAppearance();});
+  useCustom.addEventListener('click',()=>{if(appearance[target]==='custom')return;appearance[target]='custom';refresh();persist();applyAppearance();});
+  select.addEventListener('change',()=>{if(select.value==='custom'||!validTheme(select.value,target==='floating')){refresh();return;}appearance[target]=select.value;refresh();persist();applyAppearance();});
   refresh();
  }
  themeBox.querySelector('.ct-theme-reset').addEventListener('click',()=>{appearance.inline='torn';appearance.floating='match';appearance.inlineCustom=cleanPalette(null);appearance.floatingCustom=cleanPalette(null);for(const refresh of editors)refresh();persist();applyAppearance();});
  const colourSettings=town.querySelector('.bftd-colour-settings');colourSettings.parentElement.insertBefore(themeBox,colourSettings);
  const searchingThemeBox=document.createElement('section');searchingThemeBox.className='ct-theme-box';
- searchingThemeBox.innerHTML='<h4>Searching logo colours</h4><div class="ct-theme-controls"></div><button type="button" class="ct-theme-reset">Reset searching logo colours</button>';
+ searchingThemeBox.innerHTML='<h4>Searching logo colours</h4><div class="ct-theme-controls"></div><div class="ct-theme-actions"><button type="button" class="ct-theme-custom" data-theme-custom="searching" aria-expanded="false">Custom colours</button><button type="button" class="ct-theme-reset">Reset searching logo colours</button></div>';
  const searchEditor=document.createElement('div');searchEditor.className='ct-theme-editor';
  const searchLabel=document.createElement('label');searchLabel.textContent='Searching logo theme';
  const searchSelect=document.createElement('select');searchSelect.setAttribute('aria-label','Searching logo theme');searchSelect.dataset.themeTarget='searching';
- for(const [id,title] of [...Object.entries(themePresets).map(([id,entry])=>[id,entry.label]),['custom','Custom colours']]){
+ for(const [id,entry] of Object.entries(themePresets)){
+  const title=entry.label;
   const op=document.createElement('option');op.value=id;op.textContent=title;searchSelect.appendChild(op);
  }
+ appendCustomThemeIndicator(searchSelect);
  searchLabel.appendChild(searchSelect);searchEditor.appendChild(searchLabel);
+ const searchCustomButton=searchingThemeBox.querySelector('[data-theme-custom="searching"]');
+ const searchCustomEditor=document.createElement('div');searchCustomEditor.className='ct-theme-custom-editor';searchCustomEditor.dataset.themeEditor='searching';
+ const searchUseCustom=document.createElement('button');searchUseCustom.type='button';searchUseCustom.dataset.themeApply='searching';
+ let searchCustomOpen=false;
  const searchFields=document.createElement('div');searchFields.className='ct-theme-colours';
  const radarFieldLabels={panel:'Radar background',surface:'Inner panels',button:'Detail background',field:'Radar field',border:'Rim and grid',text:'Main highlights',muted:'Secondary details',accent:'Sweep accent'};
  for(const [key] of paletteFields){
   const label=document.createElement('label');label.textContent=radarFieldLabels[key];
   const picker=document.createElement('input');picker.type='color';picker.dataset.themeColour='searching-'+key;picker.setAttribute('aria-label','Searching logo '+radarFieldLabels[key]);
-  picker.addEventListener('input',()=>{if(!validHex(picker.value))return;searchingAppearance.custom[key]=picker.value;persist();applySearchingAppearance();});
+  picker.addEventListener('input',()=>{if(!validHex(picker.value))return;searchingAppearance.custom[key]=picker.value;searchingAppearance.theme='custom';refreshSearchingTheme();persist();applySearchingAppearance();});
   label.appendChild(picker);searchFields.appendChild(label);
  }
- searchEditor.appendChild(searchFields);searchingThemeBox.querySelector('.ct-theme-controls').appendChild(searchEditor);
- const refreshSearchingTheme=()=>{searchSelect.value=searchingAppearance.theme;searchFields.hidden=searchingAppearance.theme!=='custom';for(const picker of searchFields.querySelectorAll('[data-theme-colour]'))picker.value=searchingAppearance.custom[picker.dataset.themeColour.slice('searching-'.length)];};
- searchSelect.addEventListener('change',()=>{if(!validTheme(searchSelect.value,false))return;searchingAppearance.theme=searchSelect.value;refreshSearchingTheme();persist();applySearchingAppearance();});
+ searchCustomEditor.appendChild(searchFields);searchCustomEditor.appendChild(searchUseCustom);searchEditor.appendChild(searchCustomEditor);searchingThemeBox.querySelector('.ct-theme-controls').appendChild(searchEditor);
+ const refreshSearchingTheme=()=>{searchSelect.value=searchingAppearance.theme;searchCustomEditor.hidden=!searchCustomOpen;searchUseCustom.disabled=searchingAppearance.theme==='custom';searchUseCustom.textContent=searchUseCustom.disabled?'Custom colours active':'Use custom colours';for(const picker of searchFields.querySelectorAll('[data-theme-colour]'))picker.value=searchingAppearance.custom[picker.dataset.themeColour.slice('searching-'.length)];};
+ searchCustomButton.addEventListener('click',()=>{searchCustomOpen=!searchCustomOpen;searchCustomButton.setAttribute('aria-expanded',String(searchCustomOpen));refreshSearchingTheme();});
+ searchUseCustom.addEventListener('click',()=>{if(searchingAppearance.theme==='custom')return;searchingAppearance.theme='custom';refreshSearchingTheme();persist();applySearchingAppearance();});
+ searchSelect.addEventListener('change',()=>{if(searchSelect.value==='custom'||!validTheme(searchSelect.value,false)){refreshSearchingTheme();return;}searchingAppearance.theme=searchSelect.value;refreshSearchingTheme();persist();applySearchingAppearance();});
  searchingThemeBox.querySelector('.ct-theme-reset').addEventListener('click',()=>{searchingAppearance.theme='torn';searchingAppearance.custom=cleanPalette(null);refreshSearchingTheme();persist();applySearchingAppearance();});
  colourSettings.parentElement.insertBefore(searchingThemeBox,colourSettings);
  refreshSearchingTheme();applyAppearance();applySearchingAppearance();
