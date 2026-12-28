@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      2.4.1
+// @version      2.4.4
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -14,7 +14,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='2.4.1',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
+ var VERSION='2.4.4',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -2032,6 +2032,16 @@
  #${ID}-panel .ct-help-topic dd{margin:0 0 6px}
  #${ID}-panel .ct-help-colours{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr));gap:5px;list-style:none;margin:0 0 8px;padding:0}
  #${ID}-panel .ct-help-colours li{display:flex;align-items:center;gap:6px;min-width:0}
+ #${ID}-panel .ct-help-block{display:block;min-width:0;margin:9px 0 0;padding:10px;border:1px solid var(--ct-theme-border,#526c7b);border-radius:7px;background:var(--ct-theme-panel,#202f3c);color:var(--ct-theme-text,#e8f4fb)}
+ #${ID}-panel .ct-help-block h5{margin:0 0 6px;font:700 13px/1.4 Arial,system-ui,sans-serif;color:inherit}
+ #${ID}-panel .ct-help-block ul:not(.ct-help-colours),#${ID}-panel .ct-help-block ol{margin:5px 0 7px;padding-left:20px;list-style-position:outside}
+ #${ID}-panel .ct-help-block li{margin:3px 0}
+ #${ID}-panel .ct-help-block>:last-child{margin-bottom:0}
+ #${ID}-panel .ct-help-reminder{margin:10px 0 0;font-weight:700}
+ #${ID}-panel .ct-help-chest-legend strong{display:inline-block;padding:2px 6px;border-radius:4px;color:#fff}
+ #${ID}-panel .ct-help-red{background:#8c4140}
+ #${ID}-panel .ct-help-orange{background:#8a5816}
+ #${ID}-panel .ct-help-green{background:#246d45}
  #${ID}-panel .ct-help-swatch{display:inline-block;width:14px;height:14px;flex:none;border-radius:50%;border:1px solid var(--ct-theme-border,#526c7b)}
  #${ID}-panel .ct-theme-box{padding-bottom:11px;margin-bottom:12px;border-bottom:1px solid var(--ct-theme-border,#526c7b)}
  #${ID}-panel .ct-theme-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:8px;margin-bottom:8px}
@@ -2256,7 +2266,12 @@
  #${ID}-chest-inline{border-top:1px solid var(--ct-theme-border,#445b69);padding:7px 10px;background:var(--ct-theme-surface,#1b3441);color:var(--ct-theme-text,#d8f5e1)}
  #${ID}-chest-inline[hidden]{display:none!important}
  #${ID}-chest-inline .ct-chest-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
- #${ID}-chest-inline .ct-next-code{font-weight:800;color:var(--ct-theme-accent,#bbf8b7);font-size:15px}
+ #${ID}-chest-inline .ct-next-code{display:flex;align-items:center;flex-wrap:wrap;gap:5px;min-width:0;max-width:100%}
+ #${ID}-chest-inline .ct-next-status,#${ID}-chest-inline .ct-next-digits{box-sizing:border-box;max-width:100%;min-width:0;overflow-wrap:anywhere;display:inline-flex;align-items:center;min-height:30px;padding:4px 9px;border-radius:6px;font:800 14px/1.3 Arial,system-ui,sans-serif;color:var(--ct-theme-text,#e8f4fb);background:var(--ct-theme-button,#2b4456);border:1px solid var(--ct-theme-border,#526c7b)}
+ #${ID}-chest-inline .ct-next-digits{font-size:17px;letter-spacing:.07em;font-variant-numeric:tabular-nums;background:var(--ct-theme-field,#192b38);border:2px solid var(--ct-theme-accent,#bbf8b7);color:var(--ct-theme-text,#e8f4fb)}
+ #${ID}-chest-inline .ct-next-status[data-state="unlocked"]{background:var(--ct-theme-active,var(--ct-theme-button,#2b4456));color:var(--ct-theme-text,#e8f4fb);border:2px solid var(--ct-theme-accent,#bbf8b7)}
+ #${ID}-chest-inline .ct-next-digits[data-state="single"]{color:#68e5a0;text-shadow:0 1px 2px #000,0 0 1px #000}
+ #${ID}-chest-inline .ct-next-digits[hidden]{display:none!important}
  #${ID}-chest-inline .ct-chest-count{margin-left:auto;color:var(--ct-theme-muted,#acc4d4)}
  #${ID}-chest-inline .ct-chest-refresh{display:inline-flex;align-items:center;justify-content:center;min-height:36px;flex:none;padding:5px 9px;border:1px solid var(--ct-theme-accent,#bbf8b7);border-radius:5px;background:var(--ct-theme-button,#2b4456);color:var(--ct-theme-text,#e8f4fb);font:700 12px/1.2 Arial,sans-serif;cursor:pointer;touch-action:manipulation;white-space:nowrap}
  #${ID}-chest-inline .ct-chest-refresh:focus-visible{outline:2px solid var(--ct-theme-accent,#bbf8b7);outline-offset:2px}
@@ -2295,44 +2310,86 @@
  <div class="ct-help-column">
  <details class="ct-help-topic" data-settings-subsection>
  <summary><h4>🎨 Compass &amp; colours</h4></summary>
- <p>The NorthStar logo at the top-left of the map means no eligible item is detected. When a gift, chest or key is found in Torn's loaded map, the arrow points towards the nearest enabled gift, key (any tier) or combination chest first, even if an ordinary chest is closer. If none of those priority items remain, it targets the nearest enabled gold, silver or bronze chest. The arrow takes on its target's highlight colour. Follow it manually; the compass cannot reveal unloaded objects.</p>
- <p>Rings surround loaded items and NPCs. Santa, Grinch and other NPCs have rings only, not compass directions. Grinch uses the Other NPCs colour. The arrow and searching logo stay attached to the map.</p>
- <p><strong>Default highlight colours</strong> (your saved colours may differ):</p>
+ <p>Find nearby rewards faster. NorthStar only uses objects Torn has already loaded on your map.</p>
+ <section class="ct-help-block">
+ <h5>How to follow the compass</h5>
+ <ol><li><strong>Searching logo:</strong> no eligible target is currently detected.</li><li><strong>Coloured arrow:</strong> walk towards the direction it points. The arrow matches the target's ring colour.</li><li><strong>Target name:</strong> turn this on in Compass &amp; Icon Customisation if you want to read what the arrow is pointing at.</li></ol>
+ <p>The compass stays attached to the map as you scroll. Choose its corner or centre layout in Compass &amp; Icon Customisation.</p>
+ </section>
+ <section class="ct-help-block">
+ <h5>Which items come first?</h5>
+ <ol><li><strong>Priority:</strong> the nearest enabled gift, key (any tier) or combination chest, even if an ordinary chest is closer.</li><li><strong>Next:</strong> the nearest enabled gold, silver or bronze chest when no priority items remain.</li></ol>
+ <p>Santa, Grinch and other NPCs receive rings but are not compass targets. Grinch uses the Other NPCs colour.</p>
+ </section>
+ <section class="ct-help-block">
+ <h5>Default highlight colours</h5>
+ <p>Your saved colours may be different.</p>
  <ul class="ct-help-colours">${[...keys.map(k=>defs[k]),['Santa',toolsDefault.santaColor],['Other NPCs (including Grinch)',toolsDefault.npcColor]].map(([label,colour])=>'<li><span class="ct-help-swatch" style="background:'+colour+'" aria-hidden="true"></span><span>'+esc(label)+'</span></li>').join('')}</ul>
- <p>Open <strong>Colours</strong> to customise the rings, select item alert sounds and reset the default colours. Under <strong>Map &amp; controls</strong>, choose which item and NPC types to show, adjust ring spacing, independently show the compass or rings, optionally show the target name under the arrow, or switch off the item compass and rings. Alerts notify you when a new eligible target is detected. Below Sound volume, Enable ring glow turns the coloured glow on or off independently of the rings; Ring glow intensity adjusts it from 0–100% (enabled at 100% by default). The thin black ring edges remain visible with glow off. The Compass & Icon Customisation section contains Show compass and Show compass target name, and lets you independently choose your matching header/searching logo, compass frame and directional arrow. Each selection is saved locally.</p>
+ </section>
+ <section class="ct-help-block">
+ <h5>Make it your own</h5>
+ <ul><li><strong>Colours:</strong> change ring colours or alert sounds, or reset them.</li><li><strong>Item &amp; NPC Highlights &amp; Alerts:</strong> choose which objects to highlight, show or hide rings, adjust spacing and sound volume. Alerts play when a new eligible target is detected.</li><li><strong>Ring glow:</strong> enable or disable the glow and set its strength from 0–100%. It starts enabled at 100%; thin black ring edges remain even with glow off.</li><li><strong>Compass &amp; Icon Customisation:</strong> independently choose the header/searching logo, compass frame and arrow. Turn the compass or target name on or off. Your choices are saved locally.</li></ul>
+ </section>
  </details>
  <details class="ct-help-topic" data-settings-subsection>
  <summary><h4>📦 Inventory &amp; market values</h4></summary>
- <p>Inventory tracks confirmed Christmas Town rewards earned, not the items currently in your Torn inventory. Opening a gift or chest, collecting keys, minigame and Santa rewards, coupon exchanges and Bucks purchases can be recorded. Simply seeing an item is not a pickup. Selling or using an item later does not reduce earned totals.</p>
- <dl>
- <dt>Event year &amp; totals</dt><dd>Select the year to view that event's reward items, chests, keys, Bucks spent and market estimates. Live Bucks, exchange coupons and ornament bonuses reflect the current game when known, not that historical year.</dd>
- <dt>Items found &amp; Ornaments</dt><dd>Expand the dropdowns to view quantities, artwork, item IDs and prices or owned ornaments and their bonuses. Sort items and use known item IDs to open Torn's Item Market. Inventory opening reloads saved data; missing artwork can load on opening.</dd>
- <dt>Optional API | Recommended</dt><dd>Live reward tracking works without a key. Create a custom key with Christmas Town log and Torn items access, then Save Key. NorthStar checks the last 10 minutes after confirmed rewards and Smart Rescans the current event every six hours while Christmas Town is visible. Inventory and year selection display saved records only. Select Rescan to check new logs for the selected year, or Full Rescan inside the API dropdown to verify the whole event. A missing cache needs an initial full scan. Incomplete scans retain existing history. An accepted key also enables official item price updates. Without a key only cached official prices are shown; other items are Unpriced. Market values are estimates, and Average Item Value uses priced quantities only.</dd>
- <dt>Privacy &amp; export</dt><dd>Reward records and your saved key are local to this browser and separated by account. The key is stored unencrypted and sent only to Torn's API. Forget Key stops log sync; manual helpers and live tracking stay available. Export Inventory HTML saves a read-only report without the API section or key. It is not an importable backup.</dd>
- </dl>
+ <p>Inventory is a record of what you have earned in Christmas Town, not what you still own in Torn.</p>
+ <section class="ct-help-block">
+ <h5>What gets counted?</h5>
+ <p>Confirmed rewards from gifts, chests, keys, minigames, Santa, coupon exchanges and Christmas Bucks purchases. Seeing an item does not count as collecting it. Selling or using a reward later does not remove it from your earned totals.</p>
+ </section>
+ <section class="ct-help-block">
+ <h5>Find your rewards and bonus totals</h5>
+ <ul><li><strong>Event year:</strong> choose a year to see its earned rewards, chests, keys, Bucks spent and estimated values. Current Bucks, coupons and ornament bonuses show current-game values when known.</li><li><strong>Items found:</strong> expand to see quantities, images, IDs and prices. Sort the list or use a known item ID to open Torn's Item Market.</li><li><strong>Ornaments:</strong> expand to see owned ornaments and bonuses.</li></ul>
+ <p>Opening Inventory reloads your saved records, not your logs. Missing artwork can load when you open it.</p>
+ </section>
+ <section class="ct-help-block">
+ <h5>Optional API | Recommended</h5>
+ <p>You can track live rewards without a key. To improve accuracy and load official prices:</p>
+ <ol><li>Open the Optional API dropdown and create a custom key with Christmas Town log and Torn items access.</li><li>Save Key. A missing cache needs an initial full scan.</li><li>NorthStar checks the last 10 minutes of logs after confirmed rewards and Smart Rescans the current event every six hours while Christmas Town is visible.</li></ol>
+ <ul><li><strong>Rescan:</strong> check new logs for the selected year.</li><li><strong>Full Rescan:</strong> verify the entire selected event from the API dropdown. An incomplete scan keeps existing history.</li></ul>
+ <p>Without an accepted key, only cached official prices are available. Other items show Unpriced. Market values are estimates; Average Item Value uses priced quantities only.</p>
+ </section>
+ <section class="ct-help-block">
+ <h5>Privacy and exporting</h5>
+ <ul><li>Records and saved keys stay in this browser, separated by account. The key is stored unencrypted and sent only to Torn's API; keep it private.</li><li><strong>Forget Key:</strong> stops log syncing. Manual helpers and live tracking still work.</li><li><strong>Export Inventory HTML:</strong> saves a read-only report without the API section or key. It cannot be imported as a backup.</li></ul>
+ </section>
  </details>
  </div>
  <div class="ct-help-column">
  <details class="ct-help-topic" data-settings-subsection>
  <summary><h4>🔐 Minigame &amp; chest helpers</h4></summary>
- <p>Start the game normally. Hints appear below Your NorthStar or directly on the game board. Each minigame helper can be switched off in Map &amp; controls.</p>
- <dl>
- <dt>Combination chest</dt><dd>Enter the suggested digits manually and press Unlock. Try the three randomly recommended distinct numbers from 1–9. Each discovery recommendation uses only numbers not previously recommended or checked. Once three correct digits are known or discovery is exhausted, all codes consistent with confirmed results are listed. Red = absent, orange = correct digit in the wrong spot, green = correct position. The helper reads the displayed digits and colours automatically, and mirrors their native paint in the check history. If it cannot read a result, it waits rather than guessing. A remaining candidate is not a guaranteed answer.</dd>
- <dt>Word Fixer</dt><dd>Read the suggested answer cards beside the heading and drag Torn's letters into order yourself. Cards stay visible during the entire level, including drags. The next answer appears when the next visible puzzle is recognised; unrecognised puzzles show Unknown word.</dd>
- <dt>Hangman</dt><dd>Possible words match the revealed letters in their exact positions and counts, excluding confirmed wrong guesses. Suggested letter percentages estimate the chance of a match among the remaining candidates. Choose and guess letters yourself.</dd>
- <dt>Typocalypse</dt><dd>Tap or click the single word card to enter that currently visible word into Torn's own textbox. The next visible word replaces it in the same row. Hidden or clipped words are not offered. Every word requires its own click; no automatic entry or submit action.</dd>
- <dt>Garland Assemble</dt><dd>Follow the green highlight on the board and rotate the indicated tile yourself. The guide moves to the next required rotation when the board changes; unrecognised tile layouts may not produce guidance.</dd>
- <dt>Santa Claws</dt><dd>Manually click the blue-outlined cat and dog targets. A clicked target turns green. New images are checked as they appear; unfamiliar artwork may not be recognised.</dd>
- <dt>Christmas Wreath &amp; Snowball Shooter</dt><dd>Optional appearance settings make supported decoration images transparent while keeping native game controls. They do not solve or play the games.</dd>
- </dl>
- <p>All hints are advisory. NorthStar does not automatically move, unlock chests or complete minigames.</p>
+ <p>Start a game normally. Hints appear below Your NorthStar or on the game board. Each minigame helper can be switched off in Map &amp; controls → Minigame Helpers &amp; Visuals.</p>
+ <section class="ct-help-block">
+ <h5>Combination chest</h5>
+ <ol><li>Read the <strong>Try:</strong> card and choose the three suggested digits on Torn's chest (or choose your own).</li><li>Press Torn's Unlock button yourself. NorthStar records the actual digits you entered and their visible colours.</li><li>Follow the next Try card. When enough clues are known, a Code or Possible codes card shows the remaining choices.</li></ol>
+ <ul class="ct-help-chest-legend"><li><strong class="ct-help-red">Red</strong> — digit is not in the code.</li><li><strong class="ct-help-orange">Orange</strong> — correct digit, wrong position.</li><li><strong class="ct-help-green">Green</strong> — correct digit and position.</li></ul>
+ <p>Discovery suggestions use distinct digits from 1–9 and prefer unused numbers. The helper narrows the possibilities from confirmed clues; multiple possible codes are not guaranteed answers. Unreadable results are left unconfirmed unless confirmed clues prove their colours.</p>
+ <p><strong>Refresh:</strong> rechecks the displayed result without spending an attempt. Unfinished checks can be restored when you return to the same identifiable chest or reload; completed chests are cleared from unfinished history.</p>
+ </section>
+ <section class="ct-help-block"><h5>Word Fixer</h5><p>Read the answer card. Drag Torn's letters into that order yourself. The suggestion stays visible while you rearrange letters; the next one appears when the next visible puzzle is recognised. Unknown word means no known match.</p></section>
+ <section class="ct-help-block"><h5>Hangman</h5><p>Choose a letter from the suggested list. The cards show words that fit the revealed letters, their positions and counts, excluding confirmed wrong guesses. The percentages estimate the chance of a letter matching a remaining candidate. You guess the letters yourself.</p></section>
+ <section class="ct-help-block"><h5>Typocalypse</h5><p>Tap the single visible word card to put that word into Torn's textbox. The next visible word replaces it in the same row. Each word needs its own tap; hidden or clipped words are not offered, and nothing is automatically submitted.</p></section>
+ <section class="ct-help-block"><h5>Garland Assemble</h5><p>Rotate the tile with the green highlight yourself. The highlight moves to the next required tile as the board changes. Unrecognised layouts may not show a highlight.</p></section>
+ <section class="ct-help-block"><h5>Santa Claws</h5><p>Click the blue-outlined cat and dog targets yourself. A clicked target turns green. New targets are checked as they appear; unfamiliar artwork may not be recognised.</p></section>
+ <section class="ct-help-block"><h5>Christmas Wreath &amp; Snowball Shooter</h5><p>Enable the transparency options to make supported decoration images invisible. Native controls stay usable. These options do not solve or play the games.</p></section>
+ <p class="ct-help-reminder">You stay in control: NorthStar does not automatically move, unlock chests or complete minigames.</p>
  </details>
  <details class="ct-help-topic" data-settings-subsection>
  <summary><h4>📋 Daily checklist</h4></summary>
- <p>Requires a saved API key for the active Torn account. The checklist appears above the map while daily tasks remain incomplete:</p>
- <ul><li>Complete five distinct eligible minigames (repeats do not advance the count).</li><li>Pick a Present.</li><li>Spin the Wheel.</li><li>Collect Santa's daily gifts.</li></ul>
- <p>Confirmed reward feedback and recognised current-day activity logs update progress automatically. Completed tasks disappear; when all are done, the checklist hides until the next TCT (UTC) day. Viewing a previous inventory year does not change today's checklist.</p>
- <p>Use Map &amp; controls → Show daily checklist to hide or restore it without deleting progress. If a completed task is still listed, tap the refresh icon at the right of the checklist to check today\u2019s logs with your saved key. Daily checklist log diagnostics is inside Optional API | Recommended.</p>
+ <p>See what you still need to finish today above the map. A saved API key for the active account is required.</p>
+ <section class="ct-help-block">
+ <h5>Complete these daily tasks</h5>
+ <ul><li>Complete five distinct eligible minigames. Repeats do not increase the count.</li><li>Pick a Present.</li><li>Spin the Wheel.</li><li>Collect Santa's daily gifts.</li></ul>
+ </section>
+ <section class="ct-help-block">
+ <h5>How progress updates</h5>
+ <p>Confirmed rewards and recognised logs update the list automatically. Completed tasks disappear. When everything is done, the checklist hides until the next TCT (UTC) day. Changing the inventory year does not affect today's list.</p>
+ </section>
+ <section class="ct-help-block">
+ <h5>Missing progress or checklist?</h5>
+ <ul><li>Check that your API key is saved.</li><li>Tap the refresh icon on the right of the checklist to check today's logs if a task has not disappeared.</li><li>Enable Show daily checklist in Map &amp; controls → Map Display &amp; Daily Checklist. Turning it off hides it without deleting progress.</li><li>Find Daily checklist log diagnostics inside Optional API | Recommended.</li></ul>
+ </section>
  </details>
  </div>
  </div></div>
@@ -3427,7 +3484,7 @@
  runtime.phase='chest helper';
  const chestInline=document.createElement('section');chestInline.id=ID+'-chest-inline';chestInline.hidden=true;
  chestInline.setAttribute('aria-label','Combination chest hints');
- chestInline.innerHTML='<div class="ct-chest-line"><strong>Combination chest:</strong><span class="ct-next-code"></span><small class="ct-chest-count"></small><button class="ct-chest-refresh" type="button" aria-label="Refresh combination chest checks" title="Recheck visible chest results">↻ Refresh</button></div><div class="ct-chest-checks" role="log" aria-live="polite"></div><div class="ct-chest-note" role="status"></div>';
+ chestInline.innerHTML='<div class="ct-chest-line"><strong>Combination chest:</strong><span class="ct-next-code" role="status" aria-live="polite"><span class="ct-next-status"></span><span class="ct-next-digits" hidden></span></span><small class="ct-chest-count"></small><button class="ct-chest-refresh" type="button" aria-label="Refresh combination chest checks" title="Recheck visible chest results">↻ Refresh</button></div><div class="ct-chest-checks" role="log" aria-live="polite"></div><div class="ct-chest-note" role="status"></div>';
  helperSlot.appendChild(chestInline);
  chestInline.querySelector('.ct-chest-refresh')?.addEventListener('click',refreshChestHints);
  const decColors={red:'#8c4140',orange:'#b47a25',green:'#308754'};
@@ -3471,6 +3528,18 @@
  function chestPossibleCodes(){return chestCodes.filter(c=>!guessHistory.some(g=>validChestCode(g.guess)&&g.guess.every((d,i)=>d===c[i])));}
  function setChestNote(text){chestInline.querySelector('.ct-chest-note').textContent=text||'';}
  let chestHintCacheKey=null,chestHintCache=null;
+ function renderChestHeadline(headline,opened,possibleCount){
+  const split=headline.match(/^(Try:|Code:|(?:Incomplete clues · )?Possible codes?:) (.+)$/);
+  const status=chestInline.querySelector('.ct-next-status'),digits=chestInline.querySelector('.ct-next-digits');
+  const label=split?split[1]:headline,value=split?split[2]:'';
+  if(status.textContent!==label)status.textContent=label;
+  const state=opened?'unlocked':'normal';
+  if(status.getAttribute('data-state')!==state)status.setAttribute('data-state',state);
+  if(digits.textContent!==value)digits.textContent=value;
+  const digitState=possibleCount===1&&split&&/^(?:Code:|(?:Incomplete clues · )?Possible code:)$/.test(label)&&/^[1-9]{3}$/.test(value)?'single':'normal';
+  if(digits.getAttribute('data-state')!==digitState)digits.setAttribute('data-state',digitState);
+  digits.hidden=!value;
+ }
  function updateChest(){
   const hintKey=guessHistory.map(g=>g.guess.join('')+':'+g.feedback.join(',')+':'+g.pending+':'+!!g.unlocked).join('|')+'/'+chestCodes.length;
   if(chestHintCacheKey!==hintKey){chestHintCacheKey=hintKey;chestHintCache=chooseChestGuess();}
@@ -3478,7 +3547,8 @@
   const pending=guessHistory.some(g=>g.pending);
   const possible=chestPossibleCodes();
   const list=possible.map(code=>code.join('')).join(' · ');
-  chestInline.querySelector('.ct-next-code').textContent=opened?'Chest unlocked':pending?'Waiting for result...':suggestion?'Try: '+suggestion.join(' · '):chestNeedsReview()?'Incomplete clues · '+(possible.length===1?'Possible code: '+list:possible.length<=12&&possible.length?'Possible codes: '+list:possible.length+' possible codes'): possible.length===1?'Code: '+list:possible.length?'Possible codes: '+list:'No consistent code';
+  const headline=opened?'Chest unlocked':pending?'Waiting for result...':suggestion?'Try: '+suggestion.join(' · '):chestNeedsReview()?'Incomplete clues · '+(possible.length===1?'Possible code: '+list:possible.length<=12&&possible.length?'Possible codes: '+list:possible.length+' possible codes'): possible.length===1?'Code: '+list:possible.length?'Possible codes: '+list:'No consistent code';
+  renderChestHeadline(headline,opened,n);
   chestInline.querySelector('.ct-chest-count').textContent=n+' possible';
   const log=chestInline.querySelector('.ct-chest-checks');clearChildren(log);
   for(const [i,rec] of guessHistory.entries()){
