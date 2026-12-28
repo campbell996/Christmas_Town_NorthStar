@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      2.5.7
+// @version      2.5.8
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -14,7 +14,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='2.5.7',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
+ var VERSION='2.5.8',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -2482,7 +2482,7 @@
  </section>
  <section class="ct-help-block"><h5>Word Fixer</h5><p>Read the answer card. Drag Torn's letters into that order yourself. The suggestion stays visible while you rearrange letters; the next one appears when the next visible puzzle is recognised. Unknown word means no known match.</p></section>
  <section class="ct-help-block"><h5>Hangman</h5><p>Choose a letter from the suggested list. The cards show words that fit the revealed letters, their positions and counts, excluding confirmed wrong guesses. The percentages estimate the chance of a letter matching a remaining candidate. You guess the letters yourself.</p></section>
- <section class="ct-help-block"><h5>Typocalypse</h5><p>Tap the single visible word card to put that word into Torn's textbox. The next visible word replaces it in the same row. Words appear as soon as their text starts entering the visible board, even without page focus. Each word needs its own tap. On PDA, the keyboard stays closed unless you tap Torn's textbox. Nothing is automatically submitted.</p></section>
+ <section class="ct-help-block"><h5>Typocalypse</h5><p>Tap the single visible word card to put that word into Torn's textbox. The next visible word replaces it in the same row. Words appear as soon as their text starts entering the visible board, even without page focus. Each word needs its own tap. On PDA, Play keeps your page position and the keyboard stays closed unless you tap Torn's textbox. Nothing is automatically submitted.</p></section>
  <section class="ct-help-block"><h5>Garland Assemble</h5><p>Rotate the tile with the green highlight yourself. The highlight moves to the next required tile as the board changes. Unrecognised layouts may not show a highlight.</p></section>
  <section class="ct-help-block"><h5>Santa Claws</h5><p>Click the blue-outlined cat and dog targets yourself. A clicked target turns green. New targets are checked as they appear; unfamiliar artwork may not be recognised.</p></section>
  <section class="ct-help-block"><h5>Christmas Wreath &amp; Snowball Shooter</h5><p>Enable the transparency options to make supported decoration images invisible. Native controls stay usable. These options do not solve or play the games.</p></section>
@@ -5288,6 +5288,76 @@
   if(!event.isTrusted||!isTypoKeyboardField(field))return;
   typoManualFields.add(field);restoreTypoKeyboard(field);
  }
+ // PDA startup only. Keep the exact scroll position at the trusted Play
+ // press. Native focus uses preventScroll; bounded position recovery covers
+ // WebViews that still scroll for autofocus or layout anchoring.
+ let typoStartScroll=null;
+ function stopTypoStartScroll(){
+  const guard=typoStartScroll;if(!guard)return;
+  typoStartScroll=null;clearTimeout(guard.timer);
+  try{if(guard.proto&&guard.proto.focus===guard.wrapper)guard.proto.focus=guard.original;}catch(_){}
+  try{if(guard.scrollProto&&guard.scrollProto.scrollIntoView===guard.scrollWrapper)guard.scrollProto.scrollIntoView=guard.scrollOriginal;}catch(_){}
+ }
+ function restoreTypoStartScroll(guard=typoStartScroll){
+  if(!guard||guard!==typoStartScroll)return;
+  if(!isPDA||!typoPreviewActive()||Date.now()>=guard.until){stopTypoStartScroll();return;}
+  for(const {el,x,y} of guard.positions){
+   if(el.isConnected===false||el.scrollLeft===x&&el.scrollTop===y)continue;
+   try{el.scrollTo({left:x,top:y,behavior:'instant'});}catch(_){el.scrollLeft=x;el.scrollTop=y;}
+  }
+ }
+ function queueTypoStartScroll(){
+  const guard=typoStartScroll;if(!guard||guard.queued)return;
+  guard.queued=true;
+  const run=()=>{guard.queued=false;restoreTypoStartScroll(guard);};
+  if(typeof window.requestAnimationFrame==='function')window.requestAnimationFrame(run);else setTimeout(run,16);
+ }
+ function beginTypoStartScroll(event){
+  if(!event.isTrusted||!isPDA||!typoPreviewActive())return;
+  const button=event.target?.closest?.('button,[role="button"],a,input[type="button"],input[type="submit"],[class^="button___"],[class*=" button___"]');
+  const root=gameRoot();
+  const label=String(button?.innerText||button?.value||button?.getAttribute?.('aria-label')||'').trim();
+  if(!button||!root?.contains(button)||!mountedTypocalypseTitle()||!/^(?:play|play now|start|start game)$/i.test(label)){
+   stopTypoStartScroll();return;
+  }
+  // touchstart, pointerdown and click can be emitted for the same tap. Do
+  // not overwrite the original position if a focus event already moved it.
+  if(typoStartScroll?.button===button){queueTypoStartScroll();return;}
+  stopTypoStartScroll();
+  const nodes=new Set([document.scrollingElement||document.documentElement]);
+  for(let n=button.parentElement;n;n=n.parentElement)if(n.scrollHeight>n.clientHeight||n.scrollWidth>n.clientWidth)nodes.add(n);
+  const guard={button,positions:[...nodes].filter(Boolean).map(el=>({el,x:el.scrollLeft,y:el.scrollTop})),until:Date.now()+3000,queued:false};
+  typoStartScroll=guard;
+  // Temporarily wrap only the page's focus method for this Play press.
+  // All other calls, including deliberate typing, keep their arguments.
+  try{
+   const proto=pageWindow.HTMLElement?.prototype,original=proto?.focus;
+   if(typeof original==='function'){
+    const wrapper=function(...args){
+     if(typoStartScroll===guard&&isTypoKeyboardField(this)&&!typoManualFields.has(this)){
+      quietTypoKeyboard(this);
+      const result=original.call(this,{...args[0],preventScroll:true});
+      queueTypoStartScroll();return result;
+     }
+     return original.apply(this,args);
+    };
+    proto.focus=wrapper;guard.proto=proto;guard.original=original;guard.wrapper=wrapper;
+   }
+  }catch(_){}
+  try{
+   const proto=pageWindow.Element?.prototype,original=proto?.scrollIntoView;
+   if(typeof original==='function'){
+    const wrapper=function(...args){
+     if(typoStartScroll===guard&&isTypoKeyboardField(this)&&!typoManualFields.has(this)){queueTypoStartScroll();return;}
+     return original.apply(this,args);
+    };
+    proto.scrollIntoView=wrapper;guard.scrollProto=proto;guard.scrollOriginal=original;guard.scrollWrapper=wrapper;
+   }
+  }catch(_){}
+  guard.timer=setTimeout(()=>{if(typoStartScroll===guard)stopTypoStartScroll();},3000);
+  queueTypoStartScroll();
+ }
+ function cancelTypoStartScroll(event){if(event.isTrusted)stopTypoStartScroll();}
  function observeTypocalypse(node){
   if(!townPrefs.typoHints){updateMatchResult('typo',[],'Disabled');return;}
   const word=reconcileTypocalypseQueue(visibleTypocalypseWords(node));
@@ -5325,8 +5395,12 @@
  }
  liveHints.addEventListener('click',enterTypocalypseWord);
  town.addEventListener('click',enterTypocalypseWord);
- document.addEventListener('focusin',e=>quietTypoKeyboard(e.target),true);
+ document.addEventListener('focusin',e=>{quietTypoKeyboard(e.target);if(typoStartScroll&&isTypoKeyboardField(e.target))queueTypoStartScroll();},true);
  for(const event of ['pointerdown','touchstart','mousedown'])document.addEventListener(event,allowTypoManualKeyboard,{capture:true,passive:true});
+ for(const event of ['pointerdown','touchstart','mousedown','click'])document.addEventListener(event,beginTypoStartScroll,{capture:true,passive:true});
+ for(const event of ['touchmove','wheel','keydown'])document.addEventListener(event,cancelTypoStartScroll,{capture:true,passive:true});
+ window.addEventListener('scroll',queueTypoStartScroll,{capture:true,passive:true});
+ window.addEventListener('pagehide',stopTypoStartScroll);
  window.addEventListener('pagehide',releaseTypoKeyboard);
  // Known non-target PNG header fingerprints from the original MIT reference.
  // No image payloads, hidden game state, game requests, or automated clicks.
