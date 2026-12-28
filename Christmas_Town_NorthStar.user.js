@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      2.5.8
+// @version      2.6.1
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -14,7 +14,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='2.5.8',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
+ var VERSION='2.6.1',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -2063,7 +2063,7 @@
  function frameArtwork(art,scope){return art||'';}
  function compassArrowArtwork(art,scope){return art;}
  const TOOLS_KEY='ct-compass-town-tools-v125';
- const toolsDefault={dailyChecklist:true,northstarLogo:'original',searchingLogo:'radar-sweep',compassFrame:'bezel',compassArrow:'spear',compassLayout:'corner',autoGameHints:true,garlandHints:true,typoHints:true,clawHints:true,showNPCs:true,showSanta:true,showGrinch:true,clearMapShading:true,compassTargetLabels:true,joystick:!!isPDA,dpadMode:"inline",dpadLocked:false,dpadPosition:null,dpadStyle:"rounded",dpadSize:100,dpadOpacity:100,wordHints:true,hangmanHints:true,cleanWreath:true,cleanSnowball:true,showStatus:true,gingerbreadHints:true,presentPickHints:true,spinWheelHints:true,couponHints:true,giftShopHints:true,grinchHints:true,npcColor:'#03b1ff',santaColor:'#ff0100'};
+ const toolsDefault={dailyChecklist:true,northstarLogo:'original',searchingLogo:'radar-sweep',compassFrame:'bezel',compassArrow:'spear',compassLayout:'corner',autoGameHints:true,garlandHints:true,typoHints:true,clawHints:true,showNPCs:true,showSanta:true,showGrinch:true,clearMapShading:true,compassTargetLabels:true,joystick:!!isPDA,dpadMode:"inline",dpadLocked:false,dpadPosition:null,dpadStyle:"rounded",movementMode:"dpad",analogStyle:"classic",dpadSize:100,dpadOpacity:100,wordHints:true,hangmanHints:true,cleanWreath:true,cleanSnowball:true,showStatus:true,gingerbreadHints:true,presentPickHints:true,spinWheelHints:true,couponHints:true,giftShopHints:true,grinchHints:true,npcColor:'#03b1ff',santaColor:'#ff0100'};
  let toolsStored={};try{toolsStored=JSON.parse(localStorage.getItem(TOOLS_KEY)||'{}')||{};}catch(_){}
  const townPrefs={...toolsDefault,...toolsStored,autoGameHints:true};
  // The native pseudo-element is cosmetic CSS; enable it independently of
@@ -2078,6 +2078,10 @@
  for(const key of ['hideFog','compassSize','grinchColor','wideMap'])if(Object.prototype.hasOwnProperty.call(townPrefs,key)){delete townPrefs[key];saveTools();}
  const dpadStyles=['rounded','round','octagon','bevel','shield','arcade','wide','tall','compact','large'];
  if(!dpadStyles.includes(townPrefs.dpadStyle))townPrefs.dpadStyle='rounded';
+ const analogStyles=['classic','precision','octagon','hex','shield','arcade','cockpit','column','compact','stealth'];
+ const analogSizes={classic:[184,184],precision:[200,200],octagon:[184,184],hex:[200,178],shield:[184,196],arcade:[190,190],cockpit:[238,164],column:[164,238],compact:[148,148],stealth:[218,218]};
+ if(!analogStyles.includes(townPrefs.analogStyle))townPrefs.analogStyle='classic';
+ if(!['dpad','analog'].includes(townPrefs.movementMode))townPrefs.movementMode='dpad';
  if(!['inline','floating'].includes(townPrefs.dpadMode))townPrefs.dpadMode='inline';
  townPrefs.compassTargetLabels=townPrefs.compassTargetLabels===true;
  if(!['corner','center'].includes(townPrefs.compassLayout))townPrefs.compassLayout='corner';
@@ -2254,7 +2258,7 @@
  #${ID}-panel details[data-settings-subsection][open]>summary{padding-bottom:7px;margin-bottom:7px;border-bottom:1px solid var(--ct-theme-border,#526c7b)}
  #${ID}-panel details[data-settings-subsection]>summary:focus-visible{outline:2px solid var(--ct-theme-accent,#8bddff);outline-offset:2px}
  #${ID}-panel details[data-settings-subsection]:not([open])>:not(summary){display:none!important}
- #${ID}-panel .ct-dpad-options[hidden],#${ID}-panel .ct-dpad-lock-setting[hidden]{display:none!important}
+ #${ID}-panel .ct-dpad-options[hidden],#${ID}-panel .ct-dpad-lock-setting[hidden],#${ID}-panel .ct-dpad-style-setting[hidden],#${ID}-panel .ct-analog-style-setting[hidden],#${ID}-panel .ct-dpad-note[hidden],#${ID}-panel .ct-analog-note[hidden]{display:none!important}
  #${ID}-panel .ct-town-card input[type=checkbox]{width:18px;height:18px;flex:0 0 18px;margin:0}
  #${ID}-panel .ct-town-card input:focus-visible,#${ID}-panel .ct-town-card select:focus-visible,#${ID}-panel .ct-town-card button:focus-visible{outline:2px solid var(--ct-theme-accent,#8bddff);outline-offset:2px}
  #${ID}-panel .ct-town-card .ct-dpad-settings select{flex:1;min-width:100px}
@@ -2332,6 +2336,37 @@
  #${ID}-joystick button svg{display:block;width:28px;height:28px;max-width:90%;max-height:90%;flex:none;pointer-events:none;transform:rotate(var(--dpad-arrow-angle,0deg))}
  #${ID}-joystick button[data-dir][aria-pressed="true"]{background:var(--ct-theme-active,#4b778d);border-color:var(--ct-theme-accent,#d3f4ff);color:var(--ct-theme-text,#fff);box-shadow:inset 0 0 5px #0005,0 0 0 1px var(--ct-theme-accent,#d3f4ff)!important;transform:translateY(1px)}
  #${ID}-joystick button:focus-visible{outline:2px solid var(--ct-theme-accent,#8bddff);outline-offset:-3px}
+ #${ID}-joystick .ct-analog-stick{display:none}
+ #${ID}-joystick[data-movement-mode="analog"]{--analog-inset:13px;--analog-knob:39%;--analog-track-radius:50%;--analog-rim:3px;--analog-knob-radius:50%;width:184px;height:184px;border-radius:50%;padding:0;gap:0;isolation:isolate;touch-action:none;overscroll-behavior:none}
+ #${ID}-joystick[data-movement-mode="analog"] button[data-dir]{display:none!important}
+ #${ID}-joystick[data-movement-mode="analog"] .ct-analog-stick{position:absolute;inset:var(--analog-inset);z-index:2;display:grid;place-items:center;border:var(--analog-rim) solid var(--ct-theme-border,#82a4b4);border-radius:var(--analog-track-radius);box-shadow:inset 0 3px 12px #0009,0 1px 0 #ffffff20;background:radial-gradient(ellipse at center,var(--ct-theme-field,#101c23) 0 36%,var(--ct-theme-surface,#203846) 38% 62%,var(--ct-theme-panel,#142a38) 64%);touch-action:none;overscroll-behavior:none;pointer-events:auto;user-select:none;cursor:grab}
+ #${ID}-joystick[data-movement-mode="analog"] .ct-analog-stick::before{content:"";position:absolute;inset:7%;border:1px dashed var(--ct-theme-border,#82a4b4);border-radius:var(--analog-track-radius);opacity:.55;pointer-events:none}
+ #${ID}-joystick[data-movement-mode="analog"] .ct-analog-stick::after{content:"";position:absolute;inset:24%;border:1px solid var(--ct-theme-border,#82a4b4);border-radius:50%;opacity:.4;pointer-events:none}
+ #${ID}-joystick .ct-analog-mark{position:absolute;font:800 10px/1 system-ui,Arial,sans-serif;color:var(--ct-theme-muted,#c2d4df);pointer-events:none;z-index:1}
+ #${ID}-joystick .ct-analog-mark[data-mark="n"]{left:50%;top:7%;transform:translateX(-50%)}
+ #${ID}-joystick .ct-analog-mark[data-mark="e"]{right:7%;top:50%;transform:translateY(-50%)}
+ #${ID}-joystick .ct-analog-mark[data-mark="s"]{left:50%;bottom:7%;transform:translateX(-50%)}
+ #${ID}-joystick .ct-analog-mark[data-mark="w"]{left:7%;top:50%;transform:translateY(-50%)}
+ #${ID}-joystick[data-movement-mode="analog"] .ct-analog-knob{position:absolute;z-index:3;left:calc(50% + var(--analog-x,0%));top:calc(50% + var(--analog-y,0%));transform:translate(-50%,-50%);width:var(--analog-knob);height:auto;aspect-ratio:1;border:2px solid var(--ct-theme-border,#82a4b4);border-radius:var(--analog-knob-radius);background:radial-gradient(circle at 35% 25%,#ffffff30,transparent 48%),var(--ct-theme-button,#254457);box-shadow:0 3px 8px #0009,inset 0 0 0 3px #0003,inset 0 2px 0 #ffffff35;touch-action:none;cursor:grab}
+ #${ID}-joystick .ct-analog-knob::after{content:"";width:48%;height:48%;border:2px solid var(--ct-theme-border,#82a4b4);border-radius:inherit;box-sizing:border-box;background:radial-gradient(circle,var(--ct-theme-accent,#b8e6f6) 0 12%,transparent 14%);opacity:.8;pointer-events:none}
+ #${ID}-joystick[data-movement-mode="analog"] .ct-analog-knob[aria-pressed="true"]{background:var(--ct-theme-active,#4b778d);border-color:var(--ct-theme-accent,#d3f4ff);cursor:grabbing}
+ #${ID}-joystick[data-analog-style="precision"][data-movement-mode="analog"]{width:200px;height:200px;border-radius:50%;--analog-inset:18px;--analog-rim:5px;--analog-knob:34%;background:repeating-conic-gradient(from 0deg,var(--ct-theme-border,#7593a3) 0 2deg,var(--ct-theme-panel,#142a38) 2deg 15deg)}
+ #${ID}-joystick[data-analog-style="precision"] .ct-analog-stick{background:repeating-conic-gradient(from 0deg,var(--ct-theme-surface,#203846) 0 1deg,var(--ct-theme-field,#101c23) 1deg 45deg)}
+ #${ID}-joystick[data-analog-style="octagon"][data-movement-mode="analog"]{width:184px;height:184px;border-radius:0;clip-path:polygon(15% 0,85% 0,100% 15%,100% 85%,85% 100%,15% 100%,0 85%,0 15%);--analog-track-radius:22%;--analog-knob-radius:28%}
+ #${ID}-joystick[data-analog-style="hex"][data-movement-mode="analog"]{width:200px;height:178px;border-radius:12px;clip-path:polygon(12% 0,88% 0,100% 50%,88% 100%,12% 100%,0 50%);--analog-inset:18px;--analog-track-radius:34%;--analog-knob-radius:30%;--analog-knob:33%}
+ #${ID}-joystick[data-analog-style="shield"][data-movement-mode="analog"]{width:184px;height:196px;border-radius:24px 24px 0 0;clip-path:polygon(0 0,100% 0,100% 80%,85% 94%,50% 100%,15% 94%,0 80%);--analog-inset:16px;--analog-track-radius:35% 35% 45% 45%;--analog-knob-radius:45% 45% 36% 36%}
+ #${ID}-joystick[data-analog-style="shield"] .ct-analog-stick{bottom:23px}
+ #${ID}-joystick[data-analog-style="arcade"][data-movement-mode="analog"]{width:190px;height:190px;border-radius:9px;--analog-rim:5px;--analog-track-radius:12%;--analog-knob:42%;--analog-knob-radius:50%;box-shadow:0 5px 0 var(--ct-theme-border,#526f7e),0 8px 14px #0008}
+ #${ID}-joystick[data-analog-style="arcade"] .ct-analog-knob{background:radial-gradient(circle at 33% 25%,#ffffff55,transparent 38%),var(--ct-theme-accent,#78bed5);border-color:var(--ct-theme-border,#7096ad)}
+ #${ID}-joystick[data-analog-style="cockpit"][data-movement-mode="analog"]{width:238px;height:164px;border-radius:34px;--analog-inset:11px;--analog-knob:26%;--analog-track-radius:42%}
+ #${ID}-joystick[data-analog-style="cockpit"] .ct-analog-stick{left:25px;right:25px;background:repeating-linear-gradient(90deg,var(--ct-theme-field,#101c23) 0 15px,var(--ct-theme-surface,#203846) 15px 16px)}
+ #${ID}-joystick[data-analog-style="column"][data-movement-mode="analog"]{width:164px;height:238px;border-radius:34px;--analog-inset:11px;--analog-knob:48%;--analog-track-radius:42%}
+ #${ID}-joystick[data-analog-style="column"] .ct-analog-stick{top:26px;bottom:26px;background:repeating-linear-gradient(0deg,var(--ct-theme-field,#101c23) 0 16px,var(--ct-theme-surface,#203846) 16px 17px)}
+ #${ID}-joystick[data-analog-style="compact"][data-movement-mode="analog"]{width:148px;height:148px;border-radius:16px;--analog-inset:8px;--analog-rim:2px;--analog-knob:40%;--analog-track-radius:15%;--analog-knob-radius:25%}
+ #${ID}-joystick[data-analog-style="compact"] .ct-analog-knob::after{border-width:1px}
+ #${ID}-joystick[data-analog-style="stealth"][data-movement-mode="analog"]{width:218px;height:218px;border-radius:38px;--analog-inset:18px;--analog-rim:4px;--analog-knob:42%;--analog-track-radius:26%;--analog-knob-radius:34%;background:linear-gradient(135deg,var(--ct-theme-surface,#203846),var(--ct-theme-panel,#142a38))}
+ #${ID}-joystick[data-analog-style="stealth"] .ct-analog-knob::after{border-radius:23%;background:linear-gradient(45deg,transparent 46%,var(--ct-theme-accent,#78bed5) 47% 53%,transparent 54%),linear-gradient(-45deg,transparent 46%,var(--ct-theme-accent,#78bed5) 47% 53%,transparent 54%)}
+
 
  #${ID}-hints-panel{display:block;position:static;box-sizing:border-box;width:100%;max-width:100%;min-width:0;flex:0 0 auto;clear:both;margin:3px 0;background:var(--ct-theme-panel,var(--ct-panel-bg,#1b2630));color:var(--ct-theme-text,#e8f4fb);border:1px solid var(--ct-theme-border,#536d7c);border-radius:7px;font:12px Arial,system-ui,sans-serif;overflow:hidden}
  #${ID}-hints-panel[hidden]{display:none!important}
@@ -2416,7 +2451,7 @@
  <details class="ct-town-dropdown" data-dropdown="help" name="${ID}-town-group"><summary aria-controls="${ID}-town-help" aria-expanded="false">Help</summary></details>
  <details class="ct-town-dropdown" data-dropdown="colours" name="${ID}-town-group"><summary aria-controls="${ID}-town-colours" aria-expanded="false">Colours</summary></details>
  </div><div class="ct-town-panels">
- <div class="ct-town-card" data-section="display" id="${ID}-town-display" hidden><details class="ct-control-group" data-settings-subsection><summary><h4>🗺️ Map Display & Daily Checklist</h4></summary><label><input type="checkbox" data-pref="clearMapShading"> Clear native map compass, shading and direction letters</label><label><input type="checkbox" data-pref="showStatus"> Show ornament bonuses if visible</label><label><input type="checkbox" data-pref="dailyChecklist"> Show daily checklist (saved API key required)</label><div id="${ID}-bonuses" class="ct-town-note"></div></details><details class="ct-dpad-settings" aria-labelledby="${ID}-dpad-settings-title" data-settings-subsection><summary><h4 id="${ID}-dpad-settings-title">🎮 D-Pad Controls & Appearance</h4></summary><label><input type="checkbox" data-pref="joystick"> Show touch D-pad</label><div class="ct-dpad-options" hidden><label><input type="checkbox" data-dpad-mode="floating"> Floating D-Pad</label><label><input type="checkbox" data-dpad-mode="inline"> Inline D-Pad</label><label class="ct-dpad-lock-setting" hidden><input type="checkbox" data-pref="dpadLocked"> Lock D-pad position</label><label>D-pad panel style <select data-pref="dpadStyle"><option value="rounded">Rounded square</option><option value="round">Classic circle</option><option value="octagon">Octagon</option><option value="bevel">Bevelled hex</option><option value="shield">Shield</option><option value="arcade">Arcade square</option><option value="wide">Wide controller</option><option value="tall">Tall controller</option><option value="compact">Compact square</option><option value="large">Large controller</option></select></label><label class="ct-dpad-size-setting">D-pad panel size <input type="range" min="60" max="100" step="1" data-pref="dpadSize" aria-label="D-pad panel size"><output id="${ID}-dpad-size-value">100%</output></label><label class="ct-dpad-size-setting">D-pad panel opacity <input type="range" min="10" max="100" step="1" data-pref="dpadOpacity" aria-label="D-pad panel opacity"><output id="${ID}-dpad-opacity-value">100%</output></label><p class="ct-town-note">Hold a direction to move. Moving your finger or mouse does not change or release the direction; lift to stop. Diagonals hold two native arrow keys. Position locking applies to the floating D-pad only.</p></div></details><details class="ct-control-group" data-settings-subsection><summary><h4>🧩 Minigame Helpers & Visuals</h4></summary><label><input type="checkbox" data-pref="wordHints"> Word Fixer</label><label><input type="checkbox" data-pref="hangmanHints"> Hangman</label><label><input type="checkbox" data-pref="typoHints"> Typocalypse</label><label><input type="checkbox" data-pref="garlandHints"> Garland Assemble</label><label><input type="checkbox" data-pref="clawHints"> Santa Claws</label><label><input type="checkbox" data-pref="cleanWreath"> Make wreath decoration transparent</label><label><input type="checkbox" data-pref="cleanSnowball"> Make Snowball Shooter visuals transparent</label></details></div>
+ <div class="ct-town-card" data-section="display" id="${ID}-town-display" hidden><details class="ct-control-group" data-settings-subsection><summary><h4>🗺️ Map Display & Daily Checklist</h4></summary><label><input type="checkbox" data-pref="clearMapShading"> Clear native map compass, shading and direction letters</label><label><input type="checkbox" data-pref="showStatus"> Show ornament bonuses if visible</label><label><input type="checkbox" data-pref="dailyChecklist"> Show daily checklist (saved API key required)</label><div id="${ID}-bonuses" class="ct-town-note"></div></details><details class="ct-dpad-settings" aria-labelledby="${ID}-dpad-settings-title" data-settings-subsection><summary><h4 id="${ID}-dpad-settings-title">🎮 D-Pad Controls & Appearance</h4></summary><label><input type="checkbox" data-pref="joystick"> Show touch D-pad</label><div class="ct-dpad-options" hidden><label><input type="checkbox" data-dpad-mode="floating"> Floating D-Pad</label><label><input type="checkbox" data-dpad-mode="inline"> Inline D-Pad</label><label><input type="checkbox" data-movement-mode="dpad"> D-pad movement</label><label><input type="checkbox" data-movement-mode="analog"> Analog movement</label><label class="ct-dpad-lock-setting" hidden><input type="checkbox" data-pref="dpadLocked"> Lock D-pad position</label><label class="ct-dpad-style-setting">D-pad panel style <select data-pref="dpadStyle"><option value="rounded">Rounded square</option><option value="round">Classic circle</option><option value="octagon">Octagon</option><option value="bevel">Bevelled hex</option><option value="shield">Shield</option><option value="arcade">Arcade square</option><option value="wide">Wide controller</option><option value="tall">Tall controller</option><option value="compact">Compact square</option><option value="large">Large controller</option></select></label><label class="ct-analog-style-setting" hidden>Analog panel style <select data-pref="analogStyle"><option value="classic">Classic round</option><option value="precision">Precision dial</option><option value="octagon">Tactical octagon</option><option value="hex">Hex drive</option><option value="shield">Shield grip</option><option value="arcade">Arcade stick</option><option value="cockpit">Wide cockpit</option><option value="column">Tall column</option><option value="compact">Compact grip</option><option value="stealth">Stealth controller</option></select></label><label class="ct-dpad-size-setting">D-pad panel size <input type="range" min="60" max="100" step="1" data-pref="dpadSize" aria-label="D-pad panel size"><output id="${ID}-dpad-size-value">100%</output></label><label class="ct-dpad-size-setting">D-pad panel opacity <input type="range" min="10" max="100" step="1" data-pref="dpadOpacity" aria-label="D-pad panel opacity"><output id="${ID}-dpad-opacity-value">100%</output></label><p class="ct-town-note ct-dpad-note">Hold a direction to move. Moving your finger or mouse does not change or release the direction; lift to stop. Diagonals hold two native arrow keys. Position locking applies to the floating D-pad only.</p><p class="ct-town-note ct-analog-note" hidden>Drag the centre stick in any direction. Movement follows the nearest of Torn\u2019s eight directions. Release or return to the centre to stop; the stick snaps back when released. Drag the outer frame to reposition the floating controller.</p></div></details><details class="ct-control-group" data-settings-subsection><summary><h4>🧩 Minigame Helpers & Visuals</h4></summary><label><input type="checkbox" data-pref="wordHints"> Word Fixer</label><label><input type="checkbox" data-pref="hangmanHints"> Hangman</label><label><input type="checkbox" data-pref="typoHints"> Typocalypse</label><label><input type="checkbox" data-pref="garlandHints"> Garland Assemble</label><label><input type="checkbox" data-pref="clawHints"> Santa Claws</label><label><input type="checkbox" data-pref="cleanWreath"> Make wreath decoration transparent</label><label><input type="checkbox" data-pref="cleanSnowball"> Make Snowball Shooter visuals transparent</label></details></div>
  <div class="ct-town-card" data-section="colours" id="${ID}-town-colours" hidden></div>
  <div class="ct-town-card" data-section="help" id="${ID}-town-help" hidden>
  <div class="ct-help-grid">
@@ -2480,6 +2515,7 @@
  <p>Discovery suggestions use distinct digits from 1–9 and prefer unused numbers. The helper narrows the possibilities from confirmed clues; multiple possible codes are not guaranteed answers. Unreadable results are left unconfirmed unless confirmed clues prove their colours.</p>
  <p><strong>Refresh:</strong> rechecks the displayed result without spending an attempt. Unfinished checks can be restored when you return to the same identifiable chest or reload; completed chests are cleared from unfinished history.</p>
  </section>
+ <section class="ct-help-block"><h5>Movement controls</h5><p>In Map &amp; controls, enable Show touch D-pad and choose Floating or Inline placement. D-pad movement holds the original direction until release. Analog movement lets you drag the centre stick and change between Torn\u2019s eight directions without lifting. The stick snaps to centre and stops on release. Choose from ten styles for either mode; size, opacity and floating position lock apply to both.</p></section>
  <section class="ct-help-block"><h5>Word Fixer</h5><p>Read the answer card. Drag Torn's letters into that order yourself. The suggestion stays visible while you rearrange letters; the next one appears when the next visible puzzle is recognised. Unknown word means no known match.</p></section>
  <section class="ct-help-block"><h5>Hangman</h5><p>Choose a letter from the suggested list. The cards show words that fit the revealed letters, their positions and counts, excluding confirmed wrong guesses. The percentages estimate the chance of a letter matching a remaining candidate. You guess the letters yourself.</p></section>
  <section class="ct-help-block"><h5>Typocalypse</h5><p>Tap the single visible word card to put that word into Torn's textbox. The next visible word replaces it in the same row. Words appear as soon as their text starts entering the visible board, even without page focus. Each word needs its own tap. On PDA, Play keeps your page position and the keyboard stays closed unless you tap Torn's textbox. Nothing is automatically submitted.</p></section>
@@ -2879,6 +2915,9 @@
   if(options)options.hidden=!townPrefs.joystick;
   const lockRow=town.querySelector('.ct-dpad-lock-setting');
   if(lockRow)lockRow.hidden=!townPrefs.joystick||townPrefs.dpadMode!=='floating';
+  const analog=townPrefs.movementMode==='analog';
+  for(const selector of ['.ct-dpad-style-setting','.ct-dpad-note']){const el=town.querySelector(selector);if(el)el.hidden=analog;}
+  for(const selector of ['.ct-analog-style-setting','.ct-analog-note']){const el=town.querySelector(selector);if(el)el.hidden=!analog;}
  }
  syncDpadSettingsVisibility();
  for(const el of town.querySelectorAll('[data-pref]')){
@@ -2898,7 +2937,7 @@
    el.addEventListener('input',update);el.addEventListener('change',update);continue;
   }
   if(el.type==='checkbox')el.checked=!!townPrefs[key];else el.value=townPrefs[key];
-  el.addEventListener('change',()=>{if(key==='dpadStyle'){if(!dpadStyles.includes(el.value))return;releaseDirection();finishDpadDrag();}townPrefs[key]=el.type==='checkbox'?el.checked:el.value;if(key==='joystick')syncDpadSettingsVisibility();saveTools();updateTownAppearance(key==='clearMapShading');if(key==='dailyChecklist'){syncHelperSlot();}if(['wordHints','hangmanHints','typoHints','garlandHints','clawHints'].includes(key)){if(key==='wordHints')updateWordHint();if(key==='hangmanHints')updateHangHint();refreshMiniGame();}});
+  el.addEventListener('change',()=>{if(key==='dpadStyle'||key==='analogStyle'){if(!(key==='dpadStyle'?dpadStyles:analogStyles).includes(el.value))return;releaseDirection();finishDpadDrag();}townPrefs[key]=el.type==='checkbox'?el.checked:el.value;if(key==='joystick')syncDpadSettingsVisibility();saveTools();updateTownAppearance(key==='clearMapShading');if(key==='dailyChecklist'){syncHelperSlot();}if(['wordHints','hangmanHints','typoHints','garlandHints','clawHints'].includes(key)){if(key==='wordHints')updateWordHint();if(key==='hangmanHints')updateHangHint();refreshMiniGame();}});
  }
  applyCompassAppearance();
  const modeBoxes=[...town.querySelectorAll('[data-dpad-mode]')];
@@ -2910,10 +2949,18 @@
   syncDpadModeBoxes();
  });
  syncDpadModeBoxes();
+ const movementBoxes=[...town.querySelectorAll('[data-movement-mode]')];
+ function syncMovementModeBoxes(){for(const box of movementBoxes)box.checked=box.dataset.movementMode===(townPrefs.movementMode||'dpad');syncDpadSettingsVisibility();}
+ for(const box of movementBoxes)box.addEventListener('change',()=>{
+  const mode=box.dataset.movementMode;
+  if(box.checked&&['dpad','analog'].includes(mode)&&mode!==townPrefs.movementMode){releaseDirection();finishDpadDrag();townPrefs.movementMode=mode;saveTools();updateTownAppearance();}
+  syncMovementModeBoxes();
+ });
+ syncMovementModeBoxes();
  const inlineDpadPanel=document.createElement('section');inlineDpadPanel.id=ID+'-inline-dpad';inlineDpadPanel.hidden=true;
  inlineDpadPanel.setAttribute('aria-label','Inline D-pad');
  const joystick=document.createElement('div');joystick.id=ID+'-joystick';joystick.setAttribute('role','group');joystick.setAttribute('aria-label','Manual eight-direction movement controls');
- joystick.innerHTML=`<div class="ct-dpad-drag-ring" title="Drag to reposition D-pad"></div><button type="button" data-dir="north-west" aria-label="Move north-west" title="North-west" aria-pressed="false">${compassArrowMarkup}</button><button type="button" data-dir="north" aria-label="Move north" title="North" aria-pressed="false">${compassArrowMarkup}</button><button type="button" data-dir="north-east" aria-label="Move north-east" title="North-east" aria-pressed="false">${compassArrowMarkup}</button><button type="button" data-dir="west" aria-label="Move west" title="West" aria-pressed="false">${compassArrowMarkup}</button><button type="button" data-dir="east" aria-label="Move east" title="East" aria-pressed="false">${compassArrowMarkup}</button><button type="button" data-dir="south-west" aria-label="Move south-west" title="South-west" aria-pressed="false">${compassArrowMarkup}</button><button type="button" data-dir="south" aria-label="Move south" title="South" aria-pressed="false">${compassArrowMarkup}</button><button type="button" data-dir="south-east" aria-label="Move south-east" title="South-east" aria-pressed="false">${compassArrowMarkup}</button>`;
+ joystick.innerHTML=`<div class="ct-dpad-drag-ring" title="Drag to reposition D-pad"></div><button type="button" data-dir="north-west" aria-label="Move north-west" title="North-west" aria-pressed="false">${compassArrowMarkup}</button><button type="button" data-dir="north" aria-label="Move north" title="North" aria-pressed="false">${compassArrowMarkup}</button><button type="button" data-dir="north-east" aria-label="Move north-east" title="North-east" aria-pressed="false">${compassArrowMarkup}</button><button type="button" data-dir="west" aria-label="Move west" title="West" aria-pressed="false">${compassArrowMarkup}</button><button type="button" data-dir="east" aria-label="Move east" title="East" aria-pressed="false">${compassArrowMarkup}</button><button type="button" data-dir="south-west" aria-label="Move south-west" title="South-west" aria-pressed="false">${compassArrowMarkup}</button><button type="button" data-dir="south" aria-label="Move south" title="South" aria-pressed="false">${compassArrowMarkup}</button><button type="button" data-dir="south-east" aria-label="Move south-east" title="South-east" aria-pressed="false">${compassArrowMarkup}</button><div class="ct-analog-stick" aria-label="Analog movement area"><span class="ct-analog-mark" data-mark="n" aria-hidden="true">N</span><span class="ct-analog-mark" data-mark="e" aria-hidden="true">E</span><span class="ct-analog-mark" data-mark="s" aria-hidden="true">S</span><span class="ct-analog-mark" data-mark="w" aria-hidden="true">W</span><button type="button" class="ct-analog-knob" aria-label="Drag analog stick to move" aria-pressed="false"></button></div>`;
  document.body.appendChild(joystick);
  // Independent local appearance presets, scoped exclusively to owned panels.
  const paletteFields=[['panel','Panel background'],['surface','Card background'],['button','Button background'],['field','Input background'],['border','Borders'],['text','Text and icons'],['muted','Secondary text'],['accent','Accent']];
@@ -3052,7 +3099,7 @@
  colourSettings.parentElement.insertBefore(searchingThemeBox,colourSettings);
  refreshSearchingTheme();applyAppearance();applySearchingAppearance();
 
- let heldKeys=[],heldButton=null,heldInput=null,heldId=null,dpadDrag=null;
+ let heldKeys=[],heldButton=null,heldInput=null,heldId=null,dpadDrag=null,analogGesture=null;
  // A diagonal is Torn's native held directional chord. Both key states
  // are set synchronously by the same physical gesture and released together.
  // No key repeat, sequence, movement timer, map click, or gameplay request.
@@ -3062,13 +3109,14 @@
  function releaseDirection(){
   const keys=heldKeys,btn=heldButton;heldKeys=[];heldButton=null;heldInput=null;heldId=null;
   if(btn)btn.setAttribute('aria-pressed','false');
+  if(analogGesture){const stick=analogGesture.stick;analogGesture=null;stick.style.setProperty('--analog-x','0%');stick.style.setProperty('--analog-y','0%');stick.removeAttribute('data-analog-direction');}
   for(const code of [...keys].reverse())try{sendKey(code,false);}catch(_){}
  }
  function dpadViewport(){
   const w=Number(window.innerWidth)||Number(document.documentElement.clientWidth)||0;
   const h=Number(window.innerHeight)||Number(document.documentElement.clientHeight)||(typeof innerHeight==='number'?innerHeight:0);
   const rect=joystick.getBoundingClientRect(),scale=townPrefs.dpadSize/100;
-  const nominal={rounded:[176,176],round:[184,184],octagon:[184,184],bevel:[200,170],shield:[184,196],arcade:[186,186],wide:[238,158],tall:[158,238],compact:[148,148],large:[218,218]}[townPrefs.dpadStyle]||[176,176];
+  const nominal=townPrefs.movementMode==='analog'?(analogSizes[townPrefs.analogStyle]||analogSizes.classic):{rounded:[176,176],round:[184,184],octagon:[184,184],bevel:[200,170],shield:[184,196],arcade:[186,186],wide:[238,158],tall:[158,238],compact:[148,148],large:[218,218]}[townPrefs.dpadStyle]||[176,176];
   return {w:Math.max(0,w-(rect.width||Math.min(nominal[0],Math.max(0,w-8))*scale)-8),h:Math.max(0,h-(rect.height||Math.min(nominal[1],Math.max(0,h-8))*scale)-8)};
  }
  function clampDpad(v){return Math.max(0,Math.min(1,Number(v)||0));}
@@ -3078,7 +3126,11 @@
   joystick.style.right='auto';joystick.style.bottom='auto';joystick.style.transformOrigin='top left';
  }
  function refreshDpadPosition(){
-  joystick.setAttribute('data-dpad-style',dpadStyles.includes(townPrefs.dpadStyle)?townPrefs.dpadStyle:'rounded');
+  const analog=townPrefs.movementMode==='analog';
+  joystick.setAttribute('data-movement-mode',analog?'analog':'dpad');
+  joystick.setAttribute('data-dpad-style',analog?'analog':dpadStyles.includes(townPrefs.dpadStyle)?townPrefs.dpadStyle:'rounded');
+  joystick.setAttribute('data-analog-style',analog?(analogStyles.includes(townPrefs.analogStyle)?townPrefs.analogStyle:'classic'):'');
+  joystick.setAttribute('aria-label',analog?'Manual analog movement controls':'Manual eight-direction movement controls');
   const inline=townPrefs.dpadMode==='inline';
   joystick.style.transformOrigin=inline?'top center':townPrefs.dpadPosition||dpadDrag&&dpadDrag.pos?'top left':'bottom right';
   joystick.style.transform='scale('+(townPrefs.dpadSize/100)+')';
@@ -3111,7 +3163,7 @@
   if(pos){townPrefs.dpadPosition=pos;saveTools();}
  }
  function pressDirection(btn,input,id){
-  if(!townPrefs.joystick||!onRoute()||document.hidden||!active()||heldInput!==null||dpadDrag)return;
+  if(townPrefs.movementMode==='analog'||!townPrefs.joystick||!onRoute()||document.hidden||!active()||heldInput!==null||dpadDrag)return;
   const dir=btn.dataset.dir;
   const keys=Object.prototype.hasOwnProperty.call(dirKeys,dir)?dirKeys[dir]:null;
   if(!keys||keys.length<1||keys.length>2||btn.disabled)return;
@@ -3145,13 +3197,60 @@
   }
   return best;
  }
- function moveHeldTouch(input,id){
+ // Convert a continuous physical drag into Torn's eight native directions.
+ // Only changed key states are sent; there are no repeat timers or queued steps.
+ function analogDirection(dx,dy,radius,previous=''){
+  const distance=Math.hypot(dx,dy);
+  if(distance<=radius*(previous?0.13:0.18))return '';
+  const dirs=['east','south-east','south','south-west','west','north-west','north','north-east'];
+  const angle=(Math.atan2(dy,dx)*180/Math.PI+360)%360;
+  const prior=dirs.indexOf(previous);
+  if(prior>=0&&Math.abs(((angle-prior*45+540)%360)-180)<27.5)return previous;
+  return dirs[Math.round(angle/45)%8];
+ }
+ function setAnalogKeys(direction){
+  const g=analogGesture;if(!g)return;
+  const keys=dirKeys[direction]||[];
+  for(const code of [...heldKeys].reverse())if(!keys.includes(code)){
+   heldKeys=heldKeys.filter(k=>k!==code);try{sendKey(code,false);}catch(_){releaseDirection();return;}if(analogGesture!==g)return;
+  }
+  for(const code of keys)if(!heldKeys.includes(code)){
+   if(analogGesture!==g||!active()||document.hidden){releaseDirection();return;}
+   heldKeys.push(code);try{sendKey(code,true);}catch(_){releaseDirection();return;}
+  }
+ }
+ function moveAnalog(input,id,x,y){
+  const g=analogGesture;if(!g||heldInput!==input||heldId!==id)return false;
+  if(townPrefs.movementMode!=='analog'||!townPrefs.joystick||!onRoute()||document.hidden||!active()){releaseDirection();return false;}
+  if(!Number.isFinite(x)||!Number.isFinite(y))return false;
+  const dx=x-g.x,dy=y-g.y,distance=Math.hypot(dx,dy),scale=distance>g.radius?g.radius/distance:1;
+  g.stick.style.setProperty('--analog-x',(dx*scale/g.width*100)+'%');g.stick.style.setProperty('--analog-y',(dy*scale/g.height*100)+'%');
+  const direction=analogDirection(dx,dy,g.radius,g.direction);
+  if(direction!==g.direction){g.direction=direction;g.stick.setAttribute('data-analog-direction',direction||'neutral');setAnalogKeys(direction);}
+  return true;
+ }
+ function startAnalog(target,input,id,x,y){
+  if(townPrefs.movementMode!=='analog'||!townPrefs.joystick||!onRoute()||document.hidden||!active()||heldInput!==null||dpadDrag||!Number.isFinite(x)||!Number.isFinite(y))return false;
+  const stick=target?.closest?.('.ct-analog-stick');
+  if(!stick||!joystick.contains(stick))return false;
+  const knob=stick.querySelector('.ct-analog-knob'),r=stick.getBoundingClientRect(),k=knob?.getBoundingClientRect();
+  if(!knob||!k||r.width<=0||r.height<=0)return false;
+  const radius=Math.max(1,(Math.min(r.width,r.height)-Math.max(k.width,k.height))/2-3);
+  const fromKnob=target.closest?.('.ct-analog-knob')===knob;
+  analogGesture={stick,x:fromKnob?x:r.left+r.width/2,y:fromKnob?y:r.top+r.height/2,width:r.width,height:r.height,radius,direction:''};
+  heldInput=input;heldId=id;heldButton=knob;knob.setAttribute('aria-pressed','true');
+  stick.setAttribute('data-analog-direction','neutral');
+  if(input==='pointer')try{knob.setPointerCapture(id);}catch(_){}
+  moveAnalog(input,id,x,y);return true;
+ }
+ function moveHeldTouch(input,id,x,y){
   if(heldInput!==input||heldId!==id)return false;
+  if(analogGesture)return moveAnalog(input,id,x,y);
   if(!townPrefs.joystick||!onRoute()||document.hidden||!active()){releaseDirection();return false;}
   return true;
  }
  let touchPointerId=null,pairedTouchId=null,pairedPointerId=null;
- joystick.addEventListener('pointerdown',e=>{
+ function controllerPointerDown(e){
   if(!e.isTrusted||e.isPrimary===false||e.button!==undefined&&e.button!==0)return;
   const touchLike=e.pointerType==='touch'||e.pointerType==='pen';
   if(heldInput!==null||dpadDrag){
@@ -3159,6 +3258,7 @@
    e.preventDefault();return;
   }
   pairedTouchId=null;pairedPointerId=null;
+  if(townPrefs.movementMode==='analog'&&startAnalog(e.target,'pointer',e.pointerId,e.clientX,e.clientY)){touchPointerId=touchLike?e.pointerId:null;e.preventDefault();return;}
   const btn=e.target.closest?.('button[data-dir]')||(touchLike&&(townPrefs.dpadMode==='inline'||townPrefs.dpadLocked)?touchDirectionAt(e.clientX,e.clientY):null);
   if(!btn){if(e.target===joystick||e.target===joystick.querySelector('.ct-dpad-drag-ring')){if(startDpadDrag('pointer',e.pointerId,e.clientX,e.clientY,e.target))e.preventDefault();}return;}
   e.preventDefault();pressDirection(btn,'pointer',e.pointerId);
@@ -3166,20 +3266,26 @@
    touchPointerId=touchLike?e.pointerId:null;
    try{btn.setPointerCapture(e.pointerId);}catch(_){}
   }
- });
+ }
  function endPointer(e){
   if(heldInput==='pointer'&&e.pointerId===heldId||heldInput==='touch'&&pairedPointerId===e.pointerId)releaseDirection();
   if(touchPointerId===e.pointerId){touchPointerId=null;pairedTouchId=null;}
   if(pairedPointerId===e.pointerId)pairedPointerId=null;
   if(dpadDrag&&dpadDrag.input==='pointer'&&dpadDrag.id===e.pointerId)finishDpadDrag();
  }
- joystick.addEventListener('pointermove',e=>{
+ const analogMoveEvents=new WeakSet();
+ function controllerPointerMove(e){
   if(!e.isTrusted)return;
-  if(moveDpadDrag('pointer',e.pointerId,e.clientX,e.clientY)||(touchPointerId===e.pointerId&&moveHeldTouch('pointer',e.pointerId,e.clientX,e.clientY))||(heldInput==='touch'&&pairedPointerId===e.pointerId&&moveHeldTouch('touch',heldId,e.clientX,e.clientY)))e.preventDefault();
- },{capture:true,passive:false});
- for(const event of ['pointerup','pointercancel'])window.addEventListener(event,endPointer,true);
+  if(analogGesture&&(heldInput==='pointer'&&heldId===e.pointerId||heldInput==='touch'&&pairedPointerId===e.pointerId)){
+   if(analogMoveEvents.has(e))return;analogMoveEvents.add(e);
+   if(e.pointerType==='mouse'&&e.buttons===0){releaseDirection();return;}
+  }
+  if(analogGesture&&heldInput==='pointer'&&heldId===e.pointerId&&typeof trackPDAInteraction==='function')trackPDAInteraction(e);
+  if(moveDpadDrag('pointer',e.pointerId,e.clientX,e.clientY)||(analogGesture&&heldInput==='pointer'&&heldId===e.pointerId&&moveHeldTouch('pointer',e.pointerId,e.clientX,e.clientY))||(touchPointerId===e.pointerId&&moveHeldTouch('pointer',e.pointerId,e.clientX,e.clientY))||(heldInput==='touch'&&pairedPointerId===e.pointerId&&moveHeldTouch('touch',heldId,e.clientX,e.clientY)))e.preventDefault();
+ }
  joystick.addEventListener('mousedown',e=>{
   if(window.PointerEvent||!e.isTrusted||e.button!==0||heldInput!==null||dpadDrag)return;
+  if(townPrefs.movementMode==='analog'&&startAnalog(e.target,'mouse',0,e.clientX,e.clientY)){e.preventDefault();return;}
   const btn=e.target.closest?.('button[data-dir]');
   if(btn){e.preventDefault();pressDirection(btn,'mouse',0);}
   else if(e.target===joystick||e.target===joystick.querySelector('.ct-dpad-drag-ring')){if(startDpadDrag('mouse',0,e.clientX,e.clientY,e.target))e.preventDefault();}
@@ -3189,10 +3295,16 @@
   if(e.button===0&&dpadDrag?.input==='mouse')finishDpadDrag();
  },true);
  joystick.addEventListener('mousemove',e=>{if(e.isTrusted&&moveDpadDrag('mouse',0,e.clientX,e.clientY))e.preventDefault();});
- joystick.addEventListener('lostpointercapture',endPointer);
+ joystick.addEventListener('lostpointercapture',e=>{
+  // An implicit capture can transfer from the track to the central knob, or
+  // disappear on a WebView. The physical pointer is still down. The global
+  // analog move/up/cancel listeners remain the owner until a real release.
+  if(analogGesture&&(heldInput==='pointer'&&heldId===e.pointerId||heldInput==='touch'&&pairedPointerId===e.pointerId))return;
+  endPointer(e);
+ });
  // Some PDA WebViews expose PointerEvent but only deliver touch events reliably.
  // Accept either stream; the first trusted start owns the gesture, avoiding duplicate downs.
- joystick.addEventListener('touchstart',e=>{
+ function controllerTouchStart(e){
   if(!e.isTrusted)return;
   const touch=e.changedTouches&&e.changedTouches[0];if(!touch)return;
   if(heldInput!==null||dpadDrag){
@@ -3200,29 +3312,64 @@
    e.preventDefault();return;
   }
   touchPointerId=null;pairedTouchId=null;pairedPointerId=null;
+  if(townPrefs.movementMode==='analog'&&startAnalog(e.target,'touch',touch.identifier,touch.clientX,touch.clientY)){e.preventDefault();return;}
   const btn=e.target.closest?.('button[data-dir]')||((townPrefs.dpadMode==='inline'||townPrefs.dpadLocked)?touchDirectionAt(touch.clientX,touch.clientY):null);
   if(!btn){if(e.target===joystick||e.target===joystick.querySelector('.ct-dpad-drag-ring')){if(startDpadDrag('touch',touch.identifier,touch.clientX,touch.clientY,e.target))e.preventDefault();}return;}
   e.preventDefault();pressDirection(btn,'touch',touch.identifier);
- },{passive:false});
- joystick.addEventListener('touchmove',e=>{
+ }
+ function controllerTouchMove(e){
   if(!e.isTrusted)return;
+  if(analogGesture){
+   if(analogMoveEvents.has(e))return;analogMoveEvents.add(e);
+  }
   for(const touch of e.changedTouches||[]){
    if(moveDpadDrag('touch',touch.identifier,touch.clientX,touch.clientY)||moveHeldTouch('touch',touch.identifier,touch.clientX,touch.clientY)||(heldInput==='pointer'&&pairedTouchId===touch.identifier&&moveHeldTouch('pointer',heldId,touch.clientX,touch.clientY))){e.preventDefault();break;}
   }
- },{capture:true,passive:false});
- const endTouch=e=>{
+ }
+ function endTouch(e){
   for(const touch of e.changedTouches||[]){
    if(heldInput==='touch'&&touch.identifier===heldId||heldInput==='pointer'&&pairedTouchId===touch.identifier){releaseDirection();touchPointerId=null;pairedTouchId=null;pairedPointerId=null;}
    if(dpadDrag&&dpadDrag.input==='touch'&&touch.identifier===dpadDrag.id)finishDpadDrag();
   }
- };
+ }
+ // Capture PDA analog gestures before they reach Torn's page/sidebar swipe
+ // listeners. Only controller-originated or owned streams are consumed.
+ // Ordinary swipes elsewhere retain native behavior.
+ const analogSidebarPointers=new Set(),analogSidebarTouches=new Set();
+ function guardAnalogSidebar(e){
+  if(typeof isPDA==='undefined'||!isPDA||!e.isTrusted||!townPrefs.joystick||townPrefs.movementMode!=='analog'||!onRoute()||document.hidden)return;
+  const pointer=e.type.startsWith('pointer');
+  if(pointer&&e.pointerType!=='touch'&&e.pointerType!=='pen')return;
+  const inside=!!(e.target&&joystick.contains(e.target));
+  const ids=pointer?[e.pointerId]:[...(e.changedTouches||[])].map(t=>t.identifier);
+  const own=ids.some(id=>pointer?heldInput==='pointer'&&heldId===id||heldInput==='touch'&&pairedPointerId===id||dpadDrag?.input==='pointer'&&dpadDrag.id===id:heldInput==='touch'&&heldId===id||heldInput==='pointer'&&pairedTouchId===id||dpadDrag?.input==='touch'&&dpadDrag.id===id);
+  const stream=pointer?analogSidebarPointers:analogSidebarTouches;
+  const start=e.type==='pointerdown'||e.type==='touchstart',end=/up$|end$|cancel$/.test(e.type);
+  if(start&&inside)for(const id of ids)stream.add(id);
+  if(!own&&!ids.some(id=>stream.has(id)))return;
+  if(end)for(const id of ids)stream.delete(id);
+  if(typeof trackPDAInteraction==='function')trackPDAInteraction(e);
+  switch(e.type){case 'pointerdown':controllerPointerDown(e);break;case 'pointermove':controllerPointerMove(e);break;case 'pointerup':case 'pointercancel':endPointer(e);break;case 'touchstart':controllerTouchStart(e);break;case 'touchmove':controllerTouchMove(e);break;case 'touchend':case 'touchcancel':endTouch(e);break;}
+  e.preventDefault();e.stopImmediatePropagation();
+ }
+ for(const event of ['pointerdown','pointermove','pointerup','pointercancel','touchstart','touchmove','touchend','touchcancel'])window.addEventListener(event,guardAnalogSidebar,{capture:true,passive:false});
+ joystick.addEventListener('pointerdown',controllerPointerDown);
+ joystick.addEventListener('pointermove',controllerPointerMove,{capture:true,passive:false});
+ for(const event of ['pointerup','pointercancel'])window.addEventListener(event,endPointer,true);
+ joystick.addEventListener('touchstart',controllerTouchStart,{passive:false});
+ joystick.addEventListener('touchmove',controllerTouchMove,{capture:true,passive:false});
  for(const event of ['touchend','touchcancel'])window.addEventListener(event,endTouch,true);
+ // A failed pointer capture or legacy mouse stream still follows the stick
+ // outside its own rectangle. No movement is generated without a held input.
+ window.addEventListener('pointermove',e=>{if(analogGesture&&e.isTrusted&&(heldInput==='pointer'&&heldId===e.pointerId||heldInput==='touch'&&pairedPointerId===e.pointerId))controllerPointerMove(e);},{capture:true,passive:false});
+ window.addEventListener('touchmove',e=>{if(analogGesture&&e.isTrusted&&[...(e.changedTouches||[])].some(t=>heldInput==='touch'&&t.identifier===heldId||heldInput==='pointer'&&t.identifier===pairedTouchId))controllerTouchMove(e);},{capture:true,passive:false});
+ window.addEventListener('mousemove',e=>{if(analogGesture&&heldInput==='mouse'&&e.isTrusted){if(e.buttons===0){releaseDirection();return;}if(typeof trackPDAInteraction==='function')trackPDAInteraction(e);if(moveAnalog('mouse',0,e.clientX,e.clientY))e.preventDefault();}},{capture:true,passive:false});
  // Suppress WebView long-press menus only on the controller; navigation and
  // system cancellation still terminate all held keys.
  joystick.addEventListener('contextmenu',e=>{e.preventDefault();e.stopPropagation();});
- for(const event of ['blur','pagehide','popstate','hashchange','contextmenu'])window.addEventListener(event,()=>{releaseDirection();finishDpadDrag();touchPointerId=null;pairedTouchId=null;pairedPointerId=null;});
+ for(const event of ['blur','pagehide','popstate','hashchange','contextmenu'])window.addEventListener(event,()=>{releaseDirection();finishDpadDrag();analogSidebarPointers.clear();analogSidebarTouches.clear();touchPointerId=null;pairedTouchId=null;pairedPointerId=null;});
  window.addEventListener('resize',()=>{releaseDirection();finishDpadDrag();touchPointerId=null;pairedTouchId=null;pairedPointerId=null;refreshDpadPosition();});
- document.addEventListener('visibilitychange',()=>{if(document.hidden){releaseDirection();finishDpadDrag();touchPointerId=null;pairedTouchId=null;pairedPointerId=null;}});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){releaseDirection();finishDpadDrag();analogSidebarPointers.clear();analogSidebarTouches.clear();touchPointerId=null;pairedTouchId=null;pairedPointerId=null;}});
  // Remove only identifiable, already-rendered compass artwork. Never remove
  // fog, visibility masks, terrain, the world layer or movement hit targets.
  function mapVisibilityName(value){return /fog|mask|visibility|radius|range|line[-_ ]?of[-_ ]?sight|shroud/i.test(String(value||''));}
@@ -3454,7 +3601,7 @@
  function updateTownAppearance(force=false){if(!active())return;const root=gameRoot();if(root){refreshMapShading(root,force);for(const [name,value] of [['bftd-map-fogless',false],['bftd-clean-wreath',!!townPrefs.cleanWreath],['bftd-clean-snowball',!!townPrefs.cleanSnowball]])if(root.classList.contains?.(name)!==value)root.classList.toggle(name,value);}
   const show=mountDpadMode(root,!!(townPrefs.joystick&&onRoute()&&!document.hidden));
   if(!show){releaseDirection();finishDpadDrag();}
-  const key=JSON.stringify([show,townPrefs.dpadMode,townPrefs.dpadStyle,townPrefs.dpadSize,townPrefs.dpadOpacity,townPrefs.dpadLocked,townPrefs.dpadPosition]);
+  const key=JSON.stringify([show,townPrefs.dpadMode,townPrefs.dpadStyle,townPrefs.movementMode,townPrefs.analogStyle,townPrefs.dpadSize,townPrefs.dpadOpacity,townPrefs.dpadLocked,townPrefs.dpadPosition]);
   if(key!==lastDpadAppearance||joystick.style.display!==(show?'grid':'none')){
    lastDpadAppearance=key;joystick.style.display=show?'grid':'none';refreshDpadPosition();
   }
@@ -5267,7 +5414,7 @@
   typoManualFields=new WeakSet();
  }
  function isTypoKeyboardField(field){
-  if(!isPDA||!typoPreviewActive()||responseGameFinished&&responseGameType==='typo'&&!nativeMiniTitle()||!mountedTypocalypseTitle()||!field?.matches?.(typoInputSelector)||field.closest?.(miniNativeExclude))return false;
+  if(!isPDA||!field?.matches?.(typoInputSelector)||field.closest?.(miniNativeExclude)||!typoPreviewActive()||responseGameFinished&&responseGameType==='typo'&&!nativeMiniTitle()||!mountedTypocalypseTitle()&&!(typeof typoStartScroll!=='undefined'&&typoStartScroll&&gameRoot()===typoStartScroll.root&&!nativeMiniTitle()))return false;
   const root=gameRoot();
   const scope=field.closest?.('[class^="game"],[class*=" game___"],[class^="board"],[class*=" board___"],[class*="miniGameWrapper" i]');
   return !!(root?.contains(field)&&scope&&root.contains(scope)&&!field.disabled&&!field.readOnly);
@@ -5281,30 +5428,98 @@
  function syncTypoKeyboard(){
   for(const field of typoKeyboardFields.keys())if(!isTypoKeyboardField(field)||!field.isConnected)restoreTypoKeyboard(field);
   if(!isPDA||!typoPreviewActive()||!mountedTypocalypseTitle())return;
+  installTypoFocusGuard();
   for(const field of gameRoot()?.querySelectorAll(typoInputSelector)||[])quietTypoKeyboard(field);
  }
  function allowTypoManualKeyboard(event){
   const field=event.target;
   if(!event.isTrusted||!isTypoKeyboardField(field))return;
-  typoManualFields.add(field);restoreTypoKeyboard(field);
+  typoManualFields.add(field);restoreTypoKeyboard(field);if(typeof stopTypoStartScroll==='function')stopTypoStartScroll();
  }
- // PDA startup only. Keep the exact scroll position at the trusted Play
- // press. Native focus uses preventScroll; bounded position recovery covers
- // WebViews that still scroll for autofocus or layout anchoring.
- let typoStartScroll=null;
+ // PDA Typocalypse only: skip native programmatic focus rather than focusing
+ // and blurring. A real focus request can start the WebView's automatic
+ // scroll even with inputmode=none and preventScroll. A deliberate tap is
+ // still allowed to focus and open the keyboard normally.
+ let typoStartScroll=null,typoFocusHooks=[];
+ function removeTypoFocusGuard(){
+  for(const {proto,key,wrapper,original} of typoFocusHooks)try{if(proto[key]===wrapper)proto[key]=original;}catch(_){}
+  typoFocusHooks=[];
+ }
+ function installTypoFocusGuard(){
+  if(!isPDA||typoFocusHooks.length)return;
+  try{
+   const wrap=(proto,key,block)=>{
+    const original=proto?.[key];if(typeof original!=='function')return;
+    const wrapper=function(...args){
+     if(block(this)){if(key==='focus')quietTypoKeyboard(this);if(typoStartScroll){captureTypoScrollNodes(typoStartScroll,this);queueTypoStartScroll();}return;}
+     return original.apply(this,args);
+    };
+    proto[key]=wrapper;if(proto[key]===wrapper)typoFocusHooks.push({proto,key,wrapper,original});
+   };
+   const blocked=field=>isTypoKeyboardField(field)&&!typoManualFields.has(field);
+   wrap(pageWindow.HTMLElement?.prototype,'focus',blocked);
+   wrap(pageWindow.Element?.prototype,'scrollIntoView',el=>{
+    if(blocked(el))return true;
+    // During Play only, also suppress native requests to scroll a game
+    // wrapper containing the protected input, not the entire CT map.
+    if(!typoStartScroll||!el?.matches?.('[class^="game"],[class*=" game___"],[class^="board"],[class*=" board___"],[class*="miniGameWrapper" i]'))return false;
+    return [...(el.querySelectorAll?.(typoInputSelector)||[])].some(blocked);
+   });
+  }catch(_){}
+ }
+ function captureTypoScrollNodes(guard,target){
+  const nodes=new Set([document.scrollingElement||document.documentElement]);
+  for(let n=target?.parentElement;n;n=n.parentElement)if(n.scrollHeight>n.clientHeight||n.scrollWidth>n.clientWidth)nodes.add(n);
+  for(const el of nodes)if(el&&!guard.positions.some(p=>p.el===el)){
+   const style=el.style,anchor=style?.getPropertyValue?.('overflow-anchor')||'',priority=style?.getPropertyPriority?.('overflow-anchor')||'';
+   guard.positions.push({el,x:Number(el.scrollLeft)||0,y:Number(el.scrollTop)||0,anchor,priority});
+   // Suppress browser anchoring from the helper insertion or native board
+   // replacement during this short startup window, never lock scrolling.
+   style?.setProperty?.('overflow-anchor','none','important');
+  }
+ }
+ function installTypoStartScrollMethods(guard){
+  const wrap=(obj,key,block)=>{
+   try{
+    const original=obj?.[key];if(typeof original!=='function')return;
+    const wrapper=function(...args){
+     if(typoStartScroll===guard&&!guard.restoring&&block(this))return;
+     return original.apply(this,args);
+    };
+    obj[key]=wrapper;if(obj[key]===wrapper)guard.methods.push({obj,key,wrapper,original});
+   }catch(_){}
+  };
+  // Only the short trusted Play startup window; other page actions or
+  // intentional scrolling immediately cancel it. Do not intercept scrolls
+  // of unrelated elements.
+  for(const key of ['scroll','scrollTo','scrollBy']){
+   wrap(pageWindow,key,()=>true);
+   wrap(pageWindow.Element?.prototype,key,el=>guard.positions.some(p=>p.el===el));
+  }
+ }
  function stopTypoStartScroll(){
   const guard=typoStartScroll;if(!guard)return;
-  typoStartScroll=null;clearTimeout(guard.timer);
-  try{if(guard.proto&&guard.proto.focus===guard.wrapper)guard.proto.focus=guard.original;}catch(_){}
-  try{if(guard.scrollProto&&guard.scrollProto.scrollIntoView===guard.scrollWrapper)guard.scrollProto.scrollIntoView=guard.scrollOriginal;}catch(_){}
+  typoStartScroll=null;
+  for(const id of guard.timers)clearTimeout(id);
+  for(const {obj,key,wrapper,original} of guard.methods)try{if(obj[key]===wrapper)obj[key]=original;}catch(_){}
+  for(const {el,anchor,priority} of guard.positions){
+   const style=el.style;if(style?.getPropertyValue?.('overflow-anchor')!=='none')continue;
+   if(anchor)style.setProperty('overflow-anchor',anchor,priority);else style.removeProperty('overflow-anchor');
+  }
  }
  function restoreTypoStartScroll(guard=typoStartScroll){
   if(!guard||guard!==typoStartScroll)return;
-  if(!isPDA||!typoPreviewActive()||Date.now()>=guard.until){stopTypoStartScroll();return;}
+  const title=typeof nativeMiniTitle==='function'?nativeMiniTitle():'';
+  if(!isPDA||!typoPreviewActive()||Date.now()>=guard.until||gameRoot()!==guard.root||title&&title!=='typo'){stopTypoStartScroll();return;}
+  guard.restoring=true;try{
   for(const {el,x,y} of guard.positions){
    if(el.isConnected===false||el.scrollLeft===x&&el.scrollTop===y)continue;
    try{el.scrollTo({left:x,top:y,behavior:'instant'});}catch(_){el.scrollLeft=x;el.scrollTop=y;}
   }
+  // Some PDA WebViews expose document offsets through window first.
+  if(Number.isFinite(guard.windowX)&&Number.isFinite(guard.windowY)&&(window.scrollX!==guard.windowX||window.scrollY!==guard.windowY))
+   try{window.scrollTo({left:guard.windowX,top:guard.windowY,behavior:'instant'});}catch(_){}
+  }finally{guard.restoring=false;}
  }
  function queueTypoStartScroll(){
   const guard=typoStartScroll;if(!guard||guard.queued)return;
@@ -5312,52 +5527,53 @@
   const run=()=>{guard.queued=false;restoreTypoStartScroll(guard);};
   if(typeof window.requestAnimationFrame==='function')window.requestAnimationFrame(run);else setTimeout(run,16);
  }
+ function typoPlayTarget(target,root){
+  if(!root?.contains(target)||!mountedTypocalypseTitle()||target?.closest?.(miniNativeExclude)||target?.closest?.('[class*="chat" i],.items-layer,[class*="map-overview"]'))return null;
+  // Native Play controls may be styled divs, nested text/spans, or carry
+  // a remaining-attempt count. Do not depend on a particular CSS hash.
+  const button=target?.closest?.('button,[role="button"],a,input[type="button"],input[type="submit"],[class^="button___"],[class*=" button___"]');
+  const playLabel=/^(?:play(?:\s+(?:now|again|game|typocalypse|mini[- ]?game))?|start(?:\s+(?:game|typocalypse))?)(?:\s*[:!]?\s*\(?\d+.*\)?)?\s*[!]?$|^(?:play|start)\b.*(?:attempt|time|remaining)/i;
+  for(let n=button||target,depth=0;n&&n!==root&&depth<5;n=n.parentElement,depth++){
+   const label=String(n.innerText||n.value||n.getAttribute?.('aria-label')||n.textContent||'').replace(/\s+/g,' ').trim();
+   if(playLabel.test(label))return n;
+   if(/^(?:leave|exit|close|cancel|back|quit)\b/i.test(label))return null;
+  }
+  // Fallback for an unlabelled start control in the native intro: only
+  // while no Typocalypse input is mounted, never on map or own panels.
+  if(button&&!button.closest?.(miniNativeExclude)&&!button.closest?.('#map-overview,[class*="map-overview"],.items-layer,[class*="chat" i]')){
+   const left=typeof gameLeftPanel==='function'?gameLeftPanel():null;
+   const region=button.closest?.('[class^="game"],[class*=" game___"],[class*="miniGameWrapper" i]')||(left&&left!==root&&left.contains(button)?left:null);
+   if(region&&root.contains(region)&&![...(root.querySelectorAll?.(typoInputSelector)||[])].some(isTypoKeyboardField))return button;
+  }
+  return null;
+ }
  function beginTypoStartScroll(event){
   if(!event.isTrusted||!isPDA||!typoPreviewActive())return;
-  const button=event.target?.closest?.('button,[role="button"],a,input[type="button"],input[type="submit"],[class^="button___"],[class*=" button___"]');
-  const root=gameRoot();
-  const label=String(button?.innerText||button?.value||button?.getAttribute?.('aria-label')||'').trim();
-  if(!button||!root?.contains(button)||!mountedTypocalypseTitle()||!/^(?:play|play now|start|start game)$/i.test(label)){
-   stopTypoStartScroll();return;
-  }
-  // touchstart, pointerdown and click can be emitted for the same tap. Do
-  // not overwrite the original position if a focus event already moved it.
-  if(typoStartScroll?.button===button){queueTypoStartScroll();return;}
-  stopTypoStartScroll();
-  const nodes=new Set([document.scrollingElement||document.documentElement]);
-  for(let n=button.parentElement;n;n=n.parentElement)if(n.scrollHeight>n.clientHeight||n.scrollWidth>n.clientWidth)nodes.add(n);
-  const guard={button,positions:[...nodes].filter(Boolean).map(el=>({el,x:el.scrollLeft,y:el.scrollTop})),until:Date.now()+3000,queued:false};
-  typoStartScroll=guard;
-  // Temporarily wrap only the page's focus method for this Play press.
-  // All other calls, including deliberate typing, keep their arguments.
-  try{
-   const proto=pageWindow.HTMLElement?.prototype,original=proto?.focus;
-   if(typeof original==='function'){
-    const wrapper=function(...args){
-     if(typoStartScroll===guard&&isTypoKeyboardField(this)&&!typoManualFields.has(this)){
-      quietTypoKeyboard(this);
-      const result=original.call(this,{...args[0],preventScroll:true});
-      queueTypoStartScroll();return result;
-     }
-     return original.apply(this,args);
-    };
-    proto.focus=wrapper;guard.proto=proto;guard.original=original;guard.wrapper=wrapper;
-   }
-  }catch(_){}
-  try{
-   const proto=pageWindow.Element?.prototype,original=proto?.scrollIntoView;
-   if(typeof original==='function'){
-    const wrapper=function(...args){
-     if(typoStartScroll===guard&&isTypoKeyboardField(this)&&!typoManualFields.has(this)){queueTypoStartScroll();return;}
-     return original.apply(this,args);
-    };
-    proto.scrollIntoView=wrapper;guard.scrollProto=proto;guard.scrollOriginal=original;guard.scrollWrapper=wrapper;
-   }
-  }catch(_){}
-  guard.timer=setTimeout(()=>{if(typoStartScroll===guard)stopTypoStartScroll();},3000);
+  const target=event.target,root=gameRoot();
+  const button=typoPlayTarget(target,root);
+  const point=event.changedTouches?.[0]||event;
+  // Related pointer/touch/click compatibility events can follow a native
+  // React replacement. Preserve the original snapshot for the same press.
+  const existing=typoStartScroll,duplicate=existing&&(existing.button===button&&button||event.type==='click'&&Date.now()-existing.began<700&&Math.hypot((point.clientX??existing.x)-existing.x,(point.clientY??existing.y)-existing.y)<14);
+  if(duplicate){queueTypoStartScroll();return;}
+  if(!button){stopTypoStartScroll();return;}
+  stopTypoStartScroll();installTypoFocusGuard();
+  const began=Date.now(),guard={button,root,began,x:point.clientX??0,y:point.clientY??0,windowX:window.scrollX,windowY:window.scrollY,positions:[],timers:[],methods:[],restoring:false,until:began+6000,queued:false};
+  typoStartScroll=guard;captureTypoScrollNodes(guard,button);installTypoStartScrollMethods(guard);
+  // Bounded startup checks catch delayed WebView scrolling even when it
+  // fails to dispatch a DOM scroll event. Manual interaction cancels all.
+  for(const delay of [0,60,180,400,800,1500,2800,4800])guard.timers.push(setTimeout(()=>restoreTypoStartScroll(guard),delay));
+  guard.timers.push(setTimeout(()=>{if(typoStartScroll===guard)stopTypoStartScroll();},6000));
   queueTypoStartScroll();
  }
- function cancelTypoStartScroll(event){if(event.isTrusted)stopTypoStartScroll();}
+ function cancelTypoStartScroll(event){
+  if(!event.isTrusted||!typoStartScroll)return;
+  if(event.type==='touchmove'||event.type==='pointermove'){
+   const point=event.changedTouches?.[0]||event;
+   if(Math.hypot((point.clientX??typoStartScroll.x)-typoStartScroll.x,(point.clientY??typoStartScroll.y)-typoStartScroll.y)<9)return;
+  }
+  stopTypoStartScroll();
+ }
  function observeTypocalypse(node){
   if(!townPrefs.typoHints){updateMatchResult('typo',[],'Disabled');return;}
   const word=reconcileTypocalypseQueue(visibleTypocalypseWords(node));
@@ -5398,9 +5614,11 @@
  document.addEventListener('focusin',e=>{quietTypoKeyboard(e.target);if(typoStartScroll&&isTypoKeyboardField(e.target))queueTypoStartScroll();},true);
  for(const event of ['pointerdown','touchstart','mousedown'])document.addEventListener(event,allowTypoManualKeyboard,{capture:true,passive:true});
  for(const event of ['pointerdown','touchstart','mousedown','click'])document.addEventListener(event,beginTypoStartScroll,{capture:true,passive:true});
- for(const event of ['touchmove','wheel','keydown'])document.addEventListener(event,cancelTypoStartScroll,{capture:true,passive:true});
+ for(const event of ['touchmove','pointermove','wheel','keydown'])document.addEventListener(event,cancelTypoStartScroll,{capture:true,passive:true});
  window.addEventListener('scroll',queueTypoStartScroll,{capture:true,passive:true});
- window.addEventListener('pagehide',stopTypoStartScroll);
+ installTypoFocusGuard();
+ window.addEventListener('pageshow',installTypoFocusGuard);
+ window.addEventListener('pagehide',()=>{stopTypoStartScroll();removeTypoFocusGuard();});
  window.addEventListener('pagehide',releaseTypoKeyboard);
  // Known non-target PNG header fingerprints from the original MIT reference.
  // No image payloads, hidden game state, game requests, or automated clicks.
