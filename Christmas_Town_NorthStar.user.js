@@ -1,11 +1,12 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      2.6.2
+// @version      2.6.4
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
 // @match        https://torn.com/*
+// @run-at       document-start
 // @grant        GM_xmlhttpRequest
 // @connect      api.torn.com
 // @connect      raw.githubusercontent.com
@@ -14,10 +15,16 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='2.6.2',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
+ var VERSION='2.6.4',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
+ // Register before Torn adds its own window-capture swipe listeners. Until
+ // the Christmas Town controller is ready, all events pass through unchanged.
+ let controllerGestureGuard=null;
+ for(const event of ['pointerdown','pointermove','pointerup','pointercancel','touchstart','touchmove','touchend','touchcancel']){
+  window.addEventListener(event,e=>{if(controllerGestureGuard)controllerGestureGuard(e);},{capture:true,passive:false});
+ }
  function tornPageLocation(){
   // Start with the very same location access as the working standalone PDA probe.
   var readers=[function(){return location;},function(){return window.location;},function(){return document.location;},function(){return new URL(document.URL);}];
@@ -361,6 +368,7 @@
  #${ID}-panel button{font:inherit;cursor:pointer;border:1px solid var(--ct-theme-border,#547187);border-radius:5px;color:var(--ct-theme-text,#ecf7ff);background:var(--ct-theme-button,#2b4456);padding:5px 9px}
  #${ID}-panel button:focus-visible,#${ID}-panel input:focus-visible,#${ID}-panel select:focus-visible{outline:2px solid var(--ct-theme-accent,#8bddff);outline-offset:1px}
  #${ID}-panel .bftd-top{display:flex;align-items:center;gap:8px;padding:8px 10px;min-height:34px;flex-wrap:wrap}
+ #${ID}-panel .bftd-top button[aria-expanded="true"]{border-color:var(--ct-theme-accent,#8aaebf);background:var(--ct-theme-active,#36576b)}
  #${ID}-panel #${ID}-version-update[hidden]{display:none!important}
  #${ID}-panel #${ID}-version-update{border-color:var(--ct-theme-accent,#8bddff);font-weight:700;white-space:normal}
  #${ID}-panel .northstar-version{font-size:10px;font-weight:normal;opacity:.78;white-space:nowrap;flex:none}
@@ -2998,7 +3006,7 @@
  // Independent local appearance presets, scoped exclusively to owned panels.
  const paletteFields=[['panel','Panel background'],['surface','Card background'],['button','Button background'],['field','Input background'],['border','Borders'],['text','Text and icons'],['muted','Secondary text'],['accent','Accent']];
  const themePresets={
-  torn:{label:'Torn dark',colors:['#242424','#343434','#424242','#202020','#646464','#eeeeee','#b9b9b9','#c7dfaa']},
+  torn:{label:'Torn dark',colors:['#242424','#343434','#424242','#202020','#646464','#eeeeee','#b9b9b9','#264764']},
   evergreen:{label:'Evergreen',colors:['#14271f','#203c30','#2c5040','#172c23','#547b66','#e8f5eb','#b6d3bf','#8cdda4']},
   crimson:{label:'Crimson',colors:['#2e1b21','#482933','#623d47','#291a1f','#91626d','#fff0f2','#e4bdc3','#ffb3b7']},
   frost:{label:'Arctic blue',colors:['#142635','#223c54','#2c516c','#172d40','#5d829d','#e9f8ff','#b5d4e9','#9bdfff']},
@@ -3365,27 +3373,31 @@
    if(dpadDrag&&dpadDrag.input==='touch'&&touch.identifier===dpadDrag.id)finishDpadDrag();
   }
  }
- // Capture PDA analog gestures before they reach Torn's page/sidebar swipe
- // listeners. Only controller-originated or owned streams are consumed.
- // Ordinary swipes elsewhere retain native behavior.
+ // The document-start listener owns only physical touches originating on
+ // our controller, even if the mobile runtime was not identified yet.
+ // Continue consuming those IDs until physical release, including outside it.
  const analogSidebarPointers=new Set(),analogSidebarTouches=new Set();
  function guardAnalogSidebar(e){
-  if(typeof isPDA==='undefined'||!isPDA||!e.isTrusted||!townPrefs.joystick||townPrefs.movementMode!=='analog'||!onRoute()||document.hidden)return;
+  if(!e.isTrusted||!onRoute()||document.hidden)return;
   const pointer=e.type.startsWith('pointer');
   if(pointer&&e.pointerType!=='touch'&&e.pointerType!=='pen')return;
-  const inside=!!(e.target&&joystick.contains(e.target));
-  const ids=pointer?[e.pointerId]:[...(e.changedTouches||[])].map(t=>t.identifier);
+  const inside=!!(e.target&&joystick.contains(e.target)||e.composedPath?.().includes(joystick));
+  const touches=pointer?[]:[...(e.changedTouches||[])];
+  const ids=pointer?[e.pointerId]:touches.map(t=>t.identifier);
   const own=ids.some(id=>pointer?heldInput==='pointer'&&heldId===id||heldInput==='touch'&&pairedPointerId===id||dpadDrag?.input==='pointer'&&dpadDrag.id===id:heldInput==='touch'&&heldId===id||heldInput==='pointer'&&pairedTouchId===id||dpadDrag?.input==='touch'&&dpadDrag.id===id);
   const stream=pointer?analogSidebarPointers:analogSidebarTouches;
   const start=e.type==='pointerdown'||e.type==='touchstart',end=/up$|end$|cancel$/.test(e.type);
-  if(start&&inside)for(const id of ids)stream.add(id);
+  if(start&&townPrefs.joystick){
+   if(pointer){if(inside)stream.add(e.pointerId);}
+   else for(const touch of touches)if(touch.target?joystick.contains(touch.target):inside)stream.add(touch.identifier);
+  }
   if(!own&&!ids.some(id=>stream.has(id)))return;
   if(end)for(const id of ids)stream.delete(id);
+  e.preventDefault();e.stopImmediatePropagation();
   if(typeof trackPDAInteraction==='function')trackPDAInteraction(e);
   switch(e.type){case 'pointerdown':controllerPointerDown(e);break;case 'pointermove':controllerPointerMove(e);break;case 'pointerup':case 'pointercancel':endPointer(e);break;case 'touchstart':controllerTouchStart(e);break;case 'touchmove':controllerTouchMove(e);break;case 'touchend':case 'touchcancel':endTouch(e);break;}
-  e.preventDefault();e.stopImmediatePropagation();
  }
- for(const event of ['pointerdown','pointermove','pointerup','pointercancel','touchstart','touchmove','touchend','touchcancel'])window.addEventListener(event,guardAnalogSidebar,{capture:true,passive:false});
+ controllerGestureGuard=guardAnalogSidebar;
  joystick.addEventListener('pointerdown',controllerPointerDown);
  joystick.addEventListener('pointermove',controllerPointerMove,{capture:true,passive:false});
  for(const event of ['pointerup','pointercancel'])window.addEventListener(event,endPointer,true);
