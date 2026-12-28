@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      2.5.2
+// @version      2.5.3
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -14,7 +14,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='2.5.2',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
+ var VERSION='2.5.3',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -473,25 +473,19 @@
  [data-bftd-front-ring]{position:absolute!important;display:block!important;box-sizing:border-box!important;transform:translate(-50%,-50%);border:3px solid var(--bftd-item-color)!important;border-radius:50%!important;background:none!important;pointer-events:none!important;animation:none!important;transition:none!important;box-shadow:0 0 0 1px #000,inset 0 0 0 1px #000,0 0 var(--bftd-ring-glow-blur,12px) var(--bftd-ring-glow-spread,3px) var(--bftd-ring-glow-override,var(--bftd-item-color)),inset 0 0 var(--bftd-ring-glow-inner,6px) var(--bftd-ring-glow-override,var(--bftd-item-color))!important}
  [data-bftd-front-ring][data-key="true"]{box-shadow:0 0 0 1px #000,inset 0 0 0 1px #000,0 0 var(--bftd-ring-glow-blur,12px) var(--bftd-ring-glow-key-spread,6px) var(--bftd-ring-glow-override,var(--bftd-item-color)),inset 0 0 var(--bftd-ring-glow-inner,6px) var(--bftd-ring-glow-override,var(--bftd-item-color))!important}
  [data-bftd-front-ring][data-nearest="true"],[data-bftd-front-ring][data-nearest="true"][data-key="true"]{border-width:4px!important;box-shadow:0 0 0 1px #000,inset 0 0 0 1px #000,0 0 var(--bftd-ring-glow-nearest-blur,20px) var(--bftd-ring-glow-key-spread,6px) var(--bftd-ring-glow-override,var(--bftd-item-color))!important}
- /* Draw the already-loaded native gift artwork inside its owned foreground ring.
-    The native image remains in its original layout and keeps its hit target.
-    A projected copy shares the ring transform, so there is no phase mismatch. */
- .items-layer .ct-item[data-bftd-ct-type="gift"]:not([data-bftd-ct-ring-hidden]){overflow:visible!important}
- .items-layer .ct-item[data-bftd-ct-type="gift"]:not([data-bftd-ct-ring-hidden]):not([data-bftd-gift-projected]) img{scale:1.4;transform-origin:50% 50%}
- .items-layer .ct-item[data-bftd-ct-type="gift"][data-bftd-gift-projected][data-bftd-ring-projected]:not([data-bftd-ct-ring-hidden]) img{filter:opacity(0)!important}
- [data-bftd-front-ring][data-bftd-gift-art]::before{content:"";position:absolute;left:50%;top:50%;width:82%;height:82%;transform:translate(-50%,-50%);background:var(--bftd-gift-image) center/contain no-repeat;pointer-events:none}
+ /* Display visible gift/key artwork as the ring's own background, so
+    the art shares the centre and animation in projected and attached rings. */
+ .items-layer .ct-item:is([data-bftd-ct-type="gift"],[data-bftd-ct-type="silverKey"],[data-bftd-ct-type="goldKey"],[data-bftd-ct-type="bronzeKey"])[data-bftd-item-art]:not([data-bftd-ct-ring-hidden]) img{filter:opacity(0)!important}
+ .items-layer .ct-item:is([data-bftd-ct-type="gift"],[data-bftd-ct-type="silverKey"],[data-bftd-ct-type="goldKey"],[data-bftd-ct-type="bronzeKey"])[data-bftd-item-art]:not([data-bftd-ct-ring-hidden])::after,[data-bftd-front-ring][data-bftd-item-art]{background-image:var(--bftd-art-image)!important;background-size:var(--bftd-art-size,90% 90%)!important;background-position:var(--bftd-art-position,center)!important;background-repeat:no-repeat!important;background-origin:padding-box!important;background-clip:padding-box!important}
  /* Transform-only animation of the ring, not the item, NPC, map or compass.
     The translated projection retains its anchor throughout the 75–100% cycle. */
  @keyframes northstarRingPulse{0%,100%{transform:scale(1)}50%{transform:scale(.75)}}
  @keyframes northstarRingPulseCentered{0%,100%{transform:translate(-50%,-50%) scale(1)}50%{transform:translate(-50%,-50%) scale(.75)}}
- @keyframes northstarGiftFallbackPulse{0%,100%{scale:1.4}50%{scale:1.05}}
- html[data-bftd-ring-pulse] .items-layer .ct-item[data-bftd-ct-type="gift"]:not([data-bftd-ct-ring-hidden]):not([data-bftd-gift-projected]) img{animation:northstarGiftFallbackPulse 2s ease-in-out infinite!important}
  html[data-bftd-ring-pulse] .items-layer .ct-item[data-bftd-ct-type]:not([data-bftd-ct-ring-hidden]):not([data-bftd-ring-projected])::after{animation:northstarRingPulse 2s ease-in-out infinite!important;transform-origin:50% 50%!important}
  html[data-bftd-ring-pulse] [data-bftd-front-ring],html[data-bftd-ring-pulse] #christmastownroot .ct-user[data-bftd-npc-type]:not([data-bftd-ring-projected]):not([data-bftd-npc-position]) [data-bftd-npc-ring]{animation:northstarRingPulseCentered 2s ease-in-out infinite!important;transform-origin:50% 50%!important}
  html:not([data-bftd-ring-pulse]) .items-layer .ct-item[data-bftd-ct-type]:not([data-bftd-ct-ring-hidden])::after{transform:none!important}
  html:not([data-bftd-ring-pulse]) [data-bftd-front-ring],html:not([data-bftd-ring-pulse]) #christmastownroot .ct-user[data-bftd-npc-type] [data-bftd-npc-ring]{transform:translate(-50%,-50%)!important}
  @media(prefers-reduced-motion:reduce){
- html[data-bftd-ring-pulse] .items-layer .ct-item[data-bftd-ct-type="gift"]:not([data-bftd-ct-ring-hidden]):not([data-bftd-gift-projected]) img{animation:none!important;scale:1.4}
  html[data-bftd-ring-pulse] .items-layer .ct-item[data-bftd-ct-type]:not([data-bftd-ct-ring-hidden]):not([data-bftd-ring-projected])::after{animation:none!important;transform:none!important}
  html[data-bftd-ring-pulse] [data-bftd-front-ring],html[data-bftd-ring-pulse] #christmastownroot .ct-user[data-bftd-npc-type]:not([data-bftd-ring-projected]):not([data-bftd-npc-position]) [data-bftd-npc-ring]{animation:none!important;transform:translate(-50%,-50%)!important}
  }
@@ -817,13 +811,74 @@
  // browser screen. Where no world contains the marker, use its map viewport.
  // Never elevate or reparent native sprites, scenery, fog or hit targets.
  const frontRingLayers=new Map(),frontRingOwners=new Map();
+ const ringArtOwners=new Set(),ringArtCache=new Map();
+ const ringArtType=type=>type==='gift'||type==='goldKey'||type==='silverKey'||type==='bronzeKey';
+ // Measure alpha bounds of an already decoded native image once per source.
+ // A tiny capped canvas is local only; no network, per-frame pixel reads or encoding.
+ function ringArtFit(img,src){
+  const w=Number(img.naturalWidth)||0,h=Number(img.naturalHeight)||0;
+  const key=src+'|'+w+'x'+h;
+  if(ringArtCache.has(key))return ringArtCache.get(key);
+  let fit={size:'90% 90%',position:'center'};
+  if(w>0&&h>0){
+   const base=Math.max(w,h);
+   fit={size:(90*w/base)+'% '+(90*h/base)+'%',position:'center'};
+   try{
+    const scale=Math.min(1,128/base),cw=Math.max(1,Math.round(w*scale)),ch=Math.max(1,Math.round(h*scale));
+    const canvas=document.createElement('canvas');canvas.width=cw;canvas.height=ch;
+    const ctx=canvas.getContext('2d',{willReadFrequently:true});
+    if(ctx){
+     ctx.drawImage(img,0,0,cw,ch);
+     const data=ctx.getImageData(0,0,cw,ch).data;
+     let x0=cw,y0=ch,x1=-1,y1=-1;
+     for(let y=0;y<ch;y++)for(let x=0;x<cw;x++){
+      if(data[(y*cw+x)*4+3]<20)continue;
+      if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
+     }
+     if(x1>=x0&&y1>=y0){
+      // Keep a pixel of edge padding so antialiased edges are not clipped.
+      x0=Math.max(0,x0-1);y0=Math.max(0,y0-1);x1=Math.min(cw-1,x1+1);y1=Math.min(ch-1,y1+1);
+      const bw=x1-x0+1,bh=y1-y0+1;let k=.9/Math.max(bw,bh);if(Math.abs(1-cw*k)<1e-4||Math.abs(1-ch*k)<1e-4)k*=.999;
+      const axis=(length,low,span)=>{
+       const size=length*k,offset=.5-(low+span/2)*k;
+       return {size:(size*100)+'%',position:(Math.abs(1-size)<1e-6?50:100*offset/(1-size))+'%'};
+      };
+      const x=axis(cw,x0,bw),y=axis(ch,y0,bh);
+      fit={size:x.size+' '+y.size,position:x.position+' '+y.position};
+     }
+    }
+   }catch(_){/* Tainted/unsupported canvas: keep full native source centered. */}
+  }
+  if(ringArtCache.size>=64)ringArtCache.delete(ringArtCache.keys().next().value);
+  ringArtCache.set(key,fit);return fit;
+ }
+ function readRingArt(el,root){
+  if(!ringArtType(el.dataset.bftdCtType))return null;
+  const img=el.querySelector('img');
+  if(!img?.complete||!(img.naturalWidth>0)||!frontRingVisible(img,root))return null;
+  const src=String(img.currentSrc||img.src||'');
+  if(!/^(?:https?:|blob:|data:image\/|\/)/i.test(src)||/[\u0000-\u001f\u007f]/.test(src))return null;
+  return {image:'url('+JSON.stringify(src)+')',...ringArtFit(img,src)};
+ }
+ function applyRingArt(node,art){
+  if(!art){
+   if(node.hasAttribute('data-bftd-item-art')){
+    node.removeAttribute('data-bftd-item-art');
+    for(const key of ['--bftd-art-image','--bftd-art-size','--bftd-art-position'])node.style.removeProperty(key);
+   }return;
+  }
+  for(const [key,value] of [['--bftd-art-image',art.image],['--bftd-art-size',art.size],['--bftd-art-position',art.position]])if(node.style.getPropertyValue(key)!==value)node.style.setProperty(key,value);
+  if(!node.hasAttribute('data-bftd-item-art'))node.setAttribute('data-bftd-item-art','');
+ }
+ function clearNativeRingArt(el){applyRingArt(el,null);ringArtOwners.delete(el);}
  const frontRingViewport='.map-overview,.ct-user-wrap .user-map,.user-map-container,[class*="mapViewport" i],[class*="mapOverview" i]';
  function dropFrontRing(el){
   const old=frontRingOwners.get(el);if(!old)return;
-  old.node.remove();frontRingOwners.delete(el);el.removeAttribute('data-bftd-ring-projected');el.removeAttribute('data-bftd-gift-projected');
+  old.node.remove();frontRingOwners.delete(el);el.removeAttribute('data-bftd-ring-projected');
  }
  function clearFrontRings(){
   for(const el of frontRingOwners.keys())dropFrontRing(el);
+  for(const el of ringArtOwners)clearNativeRingArt(el);
   for(const layer of frontRingLayers.values())layer.remove();
   frontRingLayers.clear();
  }
@@ -895,25 +950,16 @@
   }
   if(!color||![x,y,w,h].every(Number.isFinite)||w<=0||h<=0)return null;
   const scaleX=r.width/(el.offsetWidth||r.width/sx)/sx,scaleY=r.height/(el.offsetHeight||r.height/sy)/sy;
-  // Read only the already-loaded image of a visible native gift, never
-  // hidden data or a new resource. Respect native visibility on the image.
-  let giftImage='';
-  if(!npc&&el.dataset.bftdCtType==='gift'){
-   const img=el.querySelector('img');
-   if(img?.complete&&img.naturalWidth>0&&frontRingVisible(img,el)){
-    const src=String(img.currentSrc||img.src||'');
-    if(/^(?:https?:|blob:|data:image\/|\/)/i.test(src)&&!/[\u0000-\u001f\u007f]/.test(src))giftImage='url('+JSON.stringify(src)+')';
-   }
-  }
-  return {el,layer,color,x,y,w:w+2*offset*scaleX,h:h+2*offset*scaleY,nearest:el.dataset.bftdCtNearest==='true',key:!npc&&/Key$/.test(el.dataset.bftdCtType||''),giftImage};
+  return {el,layer,color,x,y,w:w+2*offset*scaleX,h:h+2*offset*scaleY,nearest:el.dataset.bftdCtNearest==='true',key:!npc&&/Key$/.test(el.dataset.bftdCtType||'')};
  }
  function syncFrontRings(root){
   if(!root?.querySelectorAll||!settings.showRings){clearFrontRings();return;}
   // Read first, then write; one layer measurement per host. Reuse all owned nodes.
   const markers=root.querySelectorAll('.items-layer .ct-item[data-bftd-ct-type]:not([data-bftd-ct-ring-hidden]),.ct-user[data-bftd-npc-type]');
-  const hosts=new Map(),hostCache=new Map(),used=new Set(),plans=[];
+  const hosts=new Map(),hostCache=new Map(),used=new Set(),plans=[],artPlans=new Map();
   for(const el of markers){
    if(!el.isConnected||!root.contains(el))continue;
+   const art=readRingArt(el,root);if(art)artPlans.set(el,art);
    const host=frontRingHost(el,root,hostCache);if(!host||!frontRingVisible(el,host))continue;
    if(!hosts.has(host)){
     const layer=frontRingLayer(host);
@@ -925,6 +971,8 @@
    const plan=readFrontRing(el,host,g.layer,g);if(plan){plans.push(plan);used.add(el);}
   }
   for(const el of frontRingOwners.keys())if(!used.has(el))dropFrontRing(el);
+  for(const el of ringArtOwners)if(!artPlans.has(el))clearNativeRingArt(el);
+  for(const [el,art] of artPlans){applyRingArt(el,art);ringArtOwners.add(el);}
   const px=v=>(Math.round(v*100)/100)+'px';
   for(const p of plans){
    let entry=frontRingOwners.get(p.el);
@@ -935,19 +983,11 @@
    if(node.dataset.nearest!==String(p.nearest))node.dataset.nearest=String(p.nearest);
    if(node.dataset.key!==String(p.key))node.dataset.key=String(p.key);
    if(!p.el.hasAttribute('data-bftd-ring-projected'))p.el.setAttribute('data-bftd-ring-projected','');
-   // Only gift projections get artwork, and update its source only when changed.
-   if(p.giftImage){
-    if(st.getPropertyValue('--bftd-gift-image')!==p.giftImage)st.setProperty('--bftd-gift-image',p.giftImage);
-    if(!node.hasAttribute('data-bftd-gift-art'))node.setAttribute('data-bftd-gift-art','');
-    if(!p.el.hasAttribute('data-bftd-gift-projected'))p.el.setAttribute('data-bftd-gift-projected','');
-   }else{
-    if(node.hasAttribute('data-bftd-gift-art')){node.removeAttribute('data-bftd-gift-art');st.removeProperty('--bftd-gift-image');}
-    if(p.el.hasAttribute('data-bftd-gift-projected'))p.el.removeAttribute('data-bftd-gift-projected');
-   }
+   applyRingArt(node,artPlans.get(p.el));
   }
   for(const [host,layer] of frontRingLayers)if(!hosts.get(host)||!layer.childElementCount){layer.remove();frontRingLayers.delete(host);}
  }
- function clearRing(el){el.removeAttribute('data-bftd-ct-type');el.removeAttribute('data-bftd-ct-nearest');delete el.dataset.bftdCtRingHidden;el.style.removeProperty('--bftd-item-color');el.style.removeProperty('--bftd-ring-offset');}
+ function clearRing(el){clearNativeRingArt(el);el.removeAttribute('data-bftd-ct-type');el.removeAttribute('data-bftd-ct-nearest');delete el.dataset.bftdCtRingHidden;el.style.removeProperty('--bftd-item-color');el.style.removeProperty('--bftd-ring-offset');}
  function scan(){if(!onRoute()){if(typeof clearFrontRings==='function')clearFrontRings();panel.hidden=true;compass.style.display='none';priorTarget=null;return;}if(!visualPageActive())return;if(!panel.isConnected)mountPanel();
   const root=gameRoot();if(!root){compass.style.display='none';return;}const layers=[...root.querySelectorAll('.items-layer')];
   if(!layers.length){if(typeof syncFrontRings==='function')syncFrontRings(root);compass.style.display='none';priorTarget=null;return;}
@@ -2393,7 +2433,7 @@
  </section>
  <section class="ct-help-block">
  <h5>Make it your own</h5>
- <ul><li><strong>Colours:</strong> change ring colours or alert sounds, or reset them.</li><li><strong>Item &amp; NPC Highlights &amp; Alerts:</strong> choose which objects to highlight, show or hide rings, adjust spacing and sound volume. Alerts play when a new eligible target is detected.</li><li><strong>Pulse rings:</strong> smoothly shrinks and expands highlights between 75% and 100% around their centre. Enabled by default; disable for static rings. Gift artwork is centred inside its foreground ring and pulses together with it.</li><li><strong>Ring glow:</strong> enable or disable the glow and set its strength from 0–100%. It starts enabled at 100%; thin black ring edges remain even with glow off.</li><li><strong>Compass &amp; Icon Customisation:</strong> choose the NorthStar header icon, searching logo, compass frame and arrow separately. The searching logo appears only when there is no target. Choose from ten animated radar sweep styles. Radar colours follow the Floating D-pad and compass theme in Panel appearance, including Match inline theme and custom colours. Emerald Tactical is the default, and the header logo is independent. Turn the compass or target name on or off. Your choices are saved locally.</li></ul>
+ <ul><li><strong>Colours:</strong> change ring colours or alert sounds, or reset them.</li><li><strong>Item &amp; NPC Highlights &amp; Alerts:</strong> choose which objects to highlight, show or hide rings, adjust spacing and sound volume. Alerts play when a new eligible target is detected.</li><li><strong>Pulse rings:</strong> smoothly shrinks and expands highlights between 75% and 100% around their centre. Enabled by default; disable for static rings. Gift and key artwork is centred inside its ring, enlarged to fit, and pulses together with it.</li><li><strong>Ring glow:</strong> enable or disable the glow and set its strength from 0–100%. It starts enabled at 100%; thin black ring edges remain even with glow off.</li><li><strong>Compass &amp; Icon Customisation:</strong> choose the NorthStar header icon, searching logo, compass frame and arrow separately. The searching logo appears only when there is no target. Choose from ten animated radar sweep styles. Radar colours have independent presets and custom colour controls in Colours → Searching logo colours, directly below Panel appearance. Emerald Tactical is the default, and the header logo is independent. Turn the compass or target name on or off. Your choices are saved locally.</li></ul>
  </section>
  </details>
  <details class="ct-help-topic" data-settings-subsection>
@@ -2915,12 +2955,23 @@
   if(selected==='custom')return appearance[target+'Custom'];
   return fromEntries(paletteFields.map(([key],i)=>[key,themePresets[selected].colors[i]]));
  }
+ // Migrate the previous effective radar palette once, then keep it
+ // independent of both panel themes (including their reset button).
+ const storedSearching=settings.searchingAppearance&&typeof settings.searchingAppearance==='object'?settings.searchingAppearance:{};
+ const previousSearchingTheme=appearance.floating==='match'?appearance.inline:appearance.floating;
+ const searchingAppearance={theme:validTheme(storedSearching.theme,false)?storedSearching.theme:previousSearchingTheme,custom:cleanPalette(storedSearching.custom||resolvePalette('floating'))};
+ settings.searchingAppearance=searchingAppearance;
+ if(JSON.stringify(storedSearching)!==JSON.stringify(searchingAppearance))persist();
+ function resolveSearchingPalette(){
+  return searchingAppearance.theme==='custom'?searchingAppearance.custom:fromEntries(paletteFields.map(([key],i)=>[key,themePresets[searchingAppearance.theme].colors[i]]));
+ }
+ function applySearchingAppearance(){applyRadarPalette(resolveSearchingPalette());}
  function blendHex(a,b){return '#'+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*.80+parseInt(b.slice(i,i+2),16)*.20).toString(16).padStart(2,'0')).join('');}
  function applyThemeTo(el,palette){
   for(const [key] of paletteFields){if(palette)el.style.setProperty('--ct-theme-'+key,palette[key]);else el.style.removeProperty('--ct-theme-'+key);}
   if(palette)el.style.setProperty('--ct-theme-active',blendHex(palette.button,palette.accent));else el.style.removeProperty('--ct-theme-active');
  }
- function applyAppearance(){const inline=resolvePalette('inline'),floating=resolvePalette('floating');for(const el of [panel,helperSlot,inlineDpadPanel])applyThemeTo(el,inline);applyThemeTo(joystick,townPrefs.dpadMode==='inline'?inline:floating);applyThemeTo(compass,floating);applyRadarPalette(floating);}
+ function applyAppearance(){const inline=resolvePalette('inline'),floating=resolvePalette('floating');for(const el of [panel,helperSlot,inlineDpadPanel])applyThemeTo(el,inline);applyThemeTo(joystick,townPrefs.dpadMode==='inline'?inline:floating);applyThemeTo(compass,floating);}
  const themeBox=document.createElement('section');themeBox.className='ct-theme-box';
  themeBox.innerHTML='<h4>Panel appearance</h4><div class="ct-theme-controls"></div><button type="button" class="ct-theme-reset">Reset panel themes</button>';
  const themeControls=themeBox.querySelector('.ct-theme-controls');
@@ -2950,7 +3001,29 @@
  }
  themeBox.querySelector('.ct-theme-reset').addEventListener('click',()=>{appearance.inline='torn';appearance.floating='match';appearance.inlineCustom=cleanPalette(null);appearance.floatingCustom=cleanPalette(null);for(const refresh of editors)refresh();persist();applyAppearance();});
  const colourSettings=town.querySelector('.bftd-colour-settings');colourSettings.parentElement.insertBefore(themeBox,colourSettings);
- applyAppearance();
+ const searchingThemeBox=document.createElement('section');searchingThemeBox.className='ct-theme-box';
+ searchingThemeBox.innerHTML='<h4>Searching logo colours</h4><div class="ct-theme-controls"></div><button type="button" class="ct-theme-reset">Reset searching logo colours</button>';
+ const searchEditor=document.createElement('div');searchEditor.className='ct-theme-editor';
+ const searchLabel=document.createElement('label');searchLabel.textContent='Searching logo theme';
+ const searchSelect=document.createElement('select');searchSelect.setAttribute('aria-label','Searching logo theme');searchSelect.dataset.themeTarget='searching';
+ for(const [id,title] of [...Object.entries(themePresets).map(([id,entry])=>[id,entry.label]),['custom','Custom colours']]){
+  const op=document.createElement('option');op.value=id;op.textContent=title;searchSelect.appendChild(op);
+ }
+ searchLabel.appendChild(searchSelect);searchEditor.appendChild(searchLabel);
+ const searchFields=document.createElement('div');searchFields.className='ct-theme-colours';
+ const radarFieldLabels={panel:'Radar background',surface:'Inner panels',button:'Detail background',field:'Radar field',border:'Rim and grid',text:'Main highlights',muted:'Secondary details',accent:'Sweep accent'};
+ for(const [key] of paletteFields){
+  const label=document.createElement('label');label.textContent=radarFieldLabels[key];
+  const picker=document.createElement('input');picker.type='color';picker.dataset.themeColour='searching-'+key;picker.setAttribute('aria-label','Searching logo '+radarFieldLabels[key]);
+  picker.addEventListener('input',()=>{if(!validHex(picker.value))return;searchingAppearance.custom[key]=picker.value;persist();applySearchingAppearance();});
+  label.appendChild(picker);searchFields.appendChild(label);
+ }
+ searchEditor.appendChild(searchFields);searchingThemeBox.querySelector('.ct-theme-controls').appendChild(searchEditor);
+ const refreshSearchingTheme=()=>{searchSelect.value=searchingAppearance.theme;searchFields.hidden=searchingAppearance.theme!=='custom';for(const picker of searchFields.querySelectorAll('[data-theme-colour]'))picker.value=searchingAppearance.custom[picker.dataset.themeColour.slice('searching-'.length)];};
+ searchSelect.addEventListener('change',()=>{if(!validTheme(searchSelect.value,false))return;searchingAppearance.theme=searchSelect.value;refreshSearchingTheme();persist();applySearchingAppearance();});
+ searchingThemeBox.querySelector('.ct-theme-reset').addEventListener('click',()=>{searchingAppearance.theme='torn';searchingAppearance.custom=cleanPalette(null);refreshSearchingTheme();persist();applySearchingAppearance();});
+ colourSettings.parentElement.insertBefore(searchingThemeBox,colourSettings);
+ refreshSearchingTheme();applyAppearance();applySearchingAppearance();
 
  let heldKeys=[],heldButton=null,heldInput=null,heldId=null,dpadDrag=null;
  // A diagonal is Torn's native held directional chord. Both key states
