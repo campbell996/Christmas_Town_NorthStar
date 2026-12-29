@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Christmas Town NorthStar
 // @namespace    BFTD.ChristmasTownItemCompass
-// @version      2.6.8
+// @version      2.6.9
 // @description  Christmas Town item compass, inventory, alerts and inline puzzle hints.
 // @author       Evil_Panda_420
 // @match        https://www.torn.com/*
@@ -15,7 +15,7 @@
  'use strict';
  // Independent native launcher. This stage needs only the document and timers:
  // no GM/PDA bridge, game data, feature state, CSS, storage or network.
- var VERSION='2.6.8',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
+ var VERSION='2.6.9',ID='bftd-ct-v1747',STORE='bftd-ct-inline-v110';
  var runtimeKey='__BFTD_CT_COMPASS_V175__',launcherKey=runtimeKey+'_LAUNCHER';
  var state={panel:null,engine:null,phase:'waiting for Christmas Town',queued:false,engineQueued:false,observer:null,target:null,notice:null,failed:false};
  try{if(window[launcherKey])return;window[launcherKey]=state;}catch(_){}
@@ -447,6 +447,8 @@
  #${ID}-panel #${ID}-log-refresh>summary{position:relative;padding-right:84px;min-height:26px;line-height:26px}
  #${ID}-panel #${ID}-log-rescan{position:absolute;right:0;top:50%;transform:translateY(-50%);margin:0;padding:3px 10px;min-height:26px;white-space:nowrap;font-size:12px}
  #${ID}-panel #${ID}-log-rescan:disabled{opacity:.5;cursor:not-allowed}
+ #${ID}-panel #${ID}-log-sync-timing{display:block;margin:2px 0 0;line-height:1.45;font-variant-numeric:tabular-nums}
+ #${ID}-panel #${ID}-log-sync-timing span{display:block;margin:0;overflow-wrap:anywhere}
  @media(max-width:480px){#${ID}-panel .cti-finds-grid{gap:4px}#${ID}-panel .cti-find-card{padding:5px;gap:4px}#${ID}-panel .cti-find-name{font-size:11px}#${ID}-panel .cti-find-prices span{display:block}}
  #${ID}-panel .cti-table th{position:sticky;top:0;background:var(--ct-theme-surface,#263b49)}
  #${ID}-panel .cti-muted{color:var(--ct-theme-muted,#b7d0dc);font-size:11px;line-height:1.5}
@@ -1139,7 +1141,7 @@
 
  runtime.phase='inventory';
  const inv=document.createElement('div'); inv.className='cti-drawer';inv.innerHTML=`
- <details id="${ID}-log-refresh" class="cti-log-refresh" open><summary>Optional API | Recommended <span id="${ID}-log-summary-state" class="cti-muted"></span><button type="button" id="${ID}-log-rescan" title="Smart scan of the selected event year (saved API key required)" disabled>Rescan</button></summary>
+ <details id="${ID}-log-refresh" class="cti-log-refresh" open><summary>Optional API | Recommended <span id="${ID}-log-summary-state" class="cti-muted"></span><button type="button" id="${ID}-log-rescan" title="Smart scan of the selected event year (saved API key required)" disabled>Rescan</button><span id="${ID}-log-sync-timing" class="cti-muted"><span id="${ID}-log-last-success">Last successful sync: not yet</span><span id="${ID}-log-next-sync">Next auto sync: checking schedule</span></span></summary>
  <div class="cti-controls"><strong id="${ID}-account-state" class="cti-muted">Detecting logged-in account…</strong></div>
  <p class="cti-muted"><strong>An API key is not required to use NorthStar.</strong> Without one, rewards are tracked automatically as you play. Previously cached official prices remain available; a saved key is needed for fresh market values.</p>
  <p class="cti-muted"><strong>Why add a key?</strong> NorthStar can check its inventory against your official Torn activity logs to recover missed rewards, correct quantities and remove duplicates. It also updates official item market values and available artwork references in the same catalog sync.</p>
@@ -1516,10 +1518,53 @@
   const audit={...meta.audit,rewardDetailsTruncated:true};delete audit.rewardDetails;
   return {...meta,audit};
  }
+ // Only disposable NorthStar price caches may be reclaimed under quota pressure.
+ // Never remove the API key, inventory, chest records, settings, other accounts,
+ // the API cooldown/budget or the shared scan lease.
+ function reclaimLogStorage(retry){
+  for(const cache of [typeof catalogKey==='string'?catalogKey:'',typeof officialCatalogKey==='string'?officialCatalogKey:'',typeof publicCatalogKey==='string'?publicCatalogKey:'',typeof directCatalogKey==='string'?directCatalogKey:'']){
+   if(!cache)continue;
+   try{
+    const raw=localStorage.getItem(cache);if(raw===null||raw==='')continue;
+    let stored=null;try{stored=JSON.parse(raw);}catch(_){}
+    if(typeof directCatalogKey==='string'&&cache===directCatalogKey&&stored&&(!officialSessionCatalog||stored.fetchedAt>officialSessionCatalog.fetchedAt))officialSessionCatalog=stored;
+    if(typeof publicCatalogKey==='string'&&cache===publicCatalogKey&&stored&&(!publicSessionCatalog||stored.fetchedAt>publicSessionCatalog.fetchedAt))publicSessionCatalog=stored;
+    localStorage.removeItem(cache);
+   }catch(_){continue;}
+   try{if(retry())return true;}catch(e){if(!storageQuotaError(e))throw e;}
+  }
+  return false;
+ }
+ function minimalLogAudit(meta){
+  if(!meta?.audit)return meta;
+  const a=meta.audit;
+  return {...meta,audit:{complete:a.complete,from:a.from,to:a.to,logs:a.logs,items:a.items,bucks:a.bucks,cached:a.cached,requestedFrom:a.requestedFrom,fetched:a.fetched,rewardDetailsTruncated:true,types:[]}};
+ }
+ let lastLogStorageError='';
+ function logStorageFailure(e){
+  return storageQuotaError(e)?'Browser storage is full. Free some browser storage and retry; your saved inventory and API key have been retained.':'Browser storage write failed ('+String(e?.name||'Error').replace(/[^a-zA-Z0-9_]/g,'').slice(0,45)+'). Allow site storage and retry.';
+ }
  function writeLogSyncMeta(account,meta){
-  try{const raw=JSON.stringify(meta);localStorage.setItem(LOG_SYNC_ROOT+account,raw.length>24000?JSON.stringify(compactLogAudit(meta)):raw);return true;}
-  catch(e){if(!storageQuotaError(e))return false;}
-  try{localStorage.setItem(LOG_SYNC_ROOT+account,JSON.stringify(compactLogAudit(meta)));return true;}catch(_){return false;}
+  lastLogStorageError='';
+  const key=LOG_SYNC_ROOT+account,write=m=>{localStorage.setItem(key,JSON.stringify(m));return true;};
+  const compact=compactLogAudit(meta),minimal=minimalLogAudit(compact);
+  for(const candidate of [JSON.stringify(meta).length>24000?compact:meta,compact,minimal]){
+   try{const ok=write(candidate);lastLogStorageError='';return ok;}catch(e){lastLogStorageError=logStorageFailure(e);if(!storageQuotaError(e))return false;}
+  }
+  try{if(reclaimLogStorage(()=>write(minimal))){lastLogStorageError='';return true;}}catch(e){lastLogStorageError=logStorageFailure(e);}
+  return false;
+ }
+ // Quota recovery for the small API accounting record, without bypassing pacing.
+ function writeLogBudget(key,value){
+  try{localStorage.setItem(key,value);return;}catch(e){if(!storageQuotaError(e))throw e;}
+  const account=accountId;
+  if(accountValid(account)&&identityFromPage()?.id===account){
+   const m=readLogSyncMeta(account);
+   try{localStorage.setItem(LOG_SYNC_ROOT+account,JSON.stringify(minimalLogAudit(compactLogAudit(m))));}catch(_){}
+  }
+  const write=()=>{localStorage.setItem(key,value);return true;};
+  try{if(write())return;}catch(e){if(!storageQuotaError(e))throw e;}
+  if(!reclaimLogStorage(write))throw Error('Browser storage is full; API pacing cannot be recorded. Free storage and retry.');
  }
  function saveLedger(){
   lastLedgerSaveError='';
@@ -1772,6 +1817,7 @@
  $('inventory-toggle').addEventListener('click',event=>{
   const open=panel.classList.toggle('cti-open');$('inventory-toggle').textContent='📦 Inventory '+(open?'▴':'▾');$('inventory-toggle').setAttribute('aria-expanded',String(open));
   if(open){
+   if(typeof refreshLogTiming==='function')safeTask('Sync timing',refreshLogTiming);
    safeTask('Inventory artwork',()=>{if(!event.isTrusted)return;refreshIdentity();if(!ledgerAccountMatches(accountId))return;loadInventoryItemArtwork(event);});
    safeTask('Inventory opened',refreshInventoryOnOpen);
   }
@@ -6475,7 +6521,7 @@
     budget=budget.filter(t=>Number.isFinite(t)&&t>now-60000&&t<=now).sort((a,b)=>a-b);
     // Leave substantial headroom for other Torn tools on the same account.
     if(budget.length>=12)return Math.max(1,budget[budget.length-12]+60001-now);
-    budget.push(now);localStorage.setItem(budgetKey,JSON.stringify(budget));return 0;
+    budget.push(now);if(typeof writeLogBudget==='function')writeLogBudget(budgetKey,JSON.stringify(budget));else localStorage.setItem(budgetKey,JSON.stringify(budget));return 0;
    };
    for(;;){
     await requestGuard();
@@ -6986,7 +7032,7 @@
  function recoverLogSchedule(account,meta,now){
   if(meta.scheduleVersion===5&&!Object.prototype.hasOwnProperty.call(meta,'nextAt'))return meta;
   const recovered={...meta,scheduleVersion:5};delete recovered.nextAt;delete recovered.recovery;
-  try{localStorage.setItem(LOG_SYNC_ROOT+account,JSON.stringify(recovered));}catch(_){return meta;}
+  try{if(!writeLogSyncMeta(account,recovered))return meta;}catch(_){return meta;}
   return recovered;
  }
  function logSyncSummary(text){try{const el=$('log-summary-state');if(el)el.textContent=text;}catch(_){}}
@@ -7016,7 +7062,7 @@
  }
  function releaseLogLease(){
   const owner=activeLogLease;if(!owner)return;
-  try{const m=readLogSyncMeta(owner.account);if(m.token===owner.token)localStorage.setItem(LOG_SYNC_ROOT+owner.account,JSON.stringify(interruptedLogMeta(m,'Log scan interrupted by page navigation or reload. Inventory unchanged.')));}catch(_){}
+  try{const m=readLogSyncMeta(owner.account);if(m.token===owner.token)writeLogSyncMeta(owner.account,interruptedLogMeta(m,'Log scan interrupted by page navigation or reload. Inventory unchanged.'));}catch(_){}
  }
  function syncDropdownPreference(){
   const section=$('log-refresh');section.open=readLocal(LOG_DROPDOWN_KEY)!=='closed';
@@ -7036,7 +7082,7 @@
   if(!logPageVisible()){logSyncSummary('Open a visible Christmas Town page to sync');return;}
   let meta=readLogSyncMeta(account);const end=Date.UTC(year,11,31,17)/1000;
   if(meta.token&&Number(meta.leaseUntil)>scanTime){renderLogAudit(meta);logSyncSummary('Sync in progress');logStatus('A log scan is already running on this browser.');return 'retry';}
-  if(meta.token){meta=interruptedLogMeta(meta,'Previous log scan did not finish. Inventory unchanged.');try{localStorage.setItem(LOG_SYNC_ROOT+account,JSON.stringify(meta));}catch(_){}}
+  if(meta.token){meta=interruptedLogMeta(meta,'Previous log scan did not finish. Inventory unchanged.');try{writeLogSyncMeta(account,meta);}catch(_){}}
   meta=recoverLogSchedule(account,meta,scanTime);
   if(mode==='hourly')bounds=hourlyLogBounds(year,scanTime,meta)||bounds;
 
@@ -7045,7 +7091,7 @@
   const token=String(scanTime)+':'+Math.random().toString(36).slice(2),epoch=logSyncEpoch;
   const lease={...meta,scheduleVersion:5,...(mode==='hourly'?{hourlyPendingFrom:{...(meta.hourlyPendingFrom||{}),[year]:bounds.from}}:{}),scanAtByYear:{...(meta.scanAtByYear||{}),[year]:scanTime},token,leaseUntil:scanTime+LOG_LEASE,attempt:{at:scanTime,year,phase:'Starting',mode,pages:0,logRequests:0,error:''}};
   try{if(!writeLogSyncMeta(account,lease))throw Error('Storage unavailable');if(readLogSyncMeta(account).token!==token)return;}
-  catch(_){logSyncSummary('Storage unavailable');logStatus('Automatic sync needs browser storage. Live tracking continues.');return;}
+  catch(_){logSyncSummary('Storage unavailable');logStatus(lastLogStorageError||'Could not save the shared scan lock. Existing inventory retained.');return 'retry';}
   logBusy=true;activeLogLease={account,token};
   let outcome={attempt:lease.attempt},pages=0,logRequests=0;
   const guard=()=>{
@@ -7057,7 +7103,7 @@
    if(m.token!==token)stop('This scan no longer owns its browser lock.');
    // A suspended WebView can outlive the lease. Renew only our exact token.
    if(Number(m.leaseUntil)<=Date.now()+10000){
-    try{localStorage.setItem(LOG_SYNC_ROOT+account,JSON.stringify({...m,leaseUntil:Date.now()+LOG_LEASE}));}
+    try{if(!writeLogSyncMeta(account,{...m,leaseUntil:Date.now()+LOG_LEASE}))throw Error('Storage unavailable');}
     catch(_){stop('Browser storage is unavailable.');}
     if(readLogSyncMeta(account).token!==token)stop('Another scan took ownership.');
    }
@@ -7179,7 +7225,7 @@
    const verifiedThrough=fullReconcile||!priorThrough||bounds.from<=priorThrough+1?Math.max(priorThrough,bounds.to):priorThrough;
    const hourlyPendingFrom={...(lease.hourlyPendingFrom||{})};
    if(pendingFrom&&bounds.from<=pendingFrom&&bounds.to>=pendingFrom)delete hourlyPendingFrom[year];
-   outcome={...outcome,lastError:'',logDecoder:5,lastSuccess:Date.now(),through:bounds.to,hourlyPendingFrom,hourlyThrough:{...(meta.hourlyThrough||{}),[year]:verifiedThrough},scanAtByYear:{...(lease.scanAtByYear||{}),[year]:Date.now()},...(fullReconcile?{smartSuccess:{...(meta.smartSuccess||{}),[year]:Date.now()}}:{}),...(mode==='full'?{fullSuccess:{...(meta.fullSuccess||{}),[year]:Date.now()},finalYear:bounds.to===end&&scanTime>=end*1000+60000?year:0}:{})};
+   outcome={...outcome,lastError:'',logDecoder:5,lastSuccess:Date.now(),lastSuccessYear:year,through:bounds.to,hourlyPendingFrom,hourlyThrough:{...(meta.hourlyThrough||{}),[year]:verifiedThrough},scanAtByYear:{...(lease.scanAtByYear||{}),[year]:Date.now()},...(fullReconcile?{smartSuccess:{...(meta.smartSuccess||{}),[year]:Date.now()}}:{}),...(mode==='full'?{fullSuccess:{...(meta.fullSuccess||{}),[year]:Date.now()},finalYear:bounds.to===end&&scanTime>=end*1000+60000?year:0}:{})};
    checkpoint('Completed');if(ledgerAccountMatches(account)){renderLedger();void maybeRefreshCatalog();logSyncSummary('Synced');logStatus('Updated '+year+' ('+(mode==='full'?'full event':mode==='smart'?'new logs + overlap':mode==='today'?'today logs':'hourly logs + missed coverage')+'): '+seenLogs.size+' logs, '+result.confirmed+' confirmed item units.'+(cacheData&&!cacheSaved?' Verified cache could not be saved; the next Smart Rescan may need a full scan.':''));}return 'ok';
 
 
@@ -7193,7 +7239,7 @@
    }
    return autoLogError(e)||/Unrecognised reward|No logs returned|Scan limit reached/.test(error)?'failed':'retry';
   }finally{
-   try{const m=readLogSyncMeta(account);if(m.token===token)writeLogSyncMeta(account,{...m,...outcome,scanAtByYear:{...(m.scanAtByYear||{}),...(outcome.scanAtByYear||{}),[year]:Date.now()},leaseUntil:0,token:'',rateUntil:Math.max(Number(outcome.rateUntil)||0,Number(m.rateUntil)||0)});}catch(_){}
+   try{const m=readLogSyncMeta(account);if(m.token===token&&!writeLogSyncMeta(account,{...m,...outcome,scanAtByYear:{...(m.scanAtByYear||{}),...(outcome.scanAtByYear||{}),[year]:Date.now()},leaseUntil:0,token:'',rateUntil:Math.max(Number(outcome.rateUntil)||0,Number(m.rateUntil)||0)})&&ledgerAccountMatches(account)){logSyncSummary('Storage unavailable');logStatus(lastLogStorageError||'Could not save scan status.');}}catch(_){}
    activeLogLease=null;logBusy=false;if(typeof runtime!=='undefined'&&typeof drainLogSync==='function')void drainLogSync();
   }
  }
@@ -7205,6 +7251,24 @@
   const last=Math.max(Number(meta.scanAtByYear?.[year])||0,Number(meta.fullSuccess?.[year])||0,Number(meta.smartSuccess?.[year])||0,
    meta.attempt?.year===year?Number(meta.attempt.at)||0:0,Number(lastLocalLogAttempt.get(account+':'+year))||0);
   return last?last+LOG_FULL_INTERVAL:0;
+ }
+ function refreshLogTiming(){
+  const lastNode=$('log-last-success'),nextNode=$('log-next-sync');if(!lastNode||!nextNode)return;
+  const owner=accountId,now=Date.now(),year=new Date(now).getUTCFullYear(),valid=accountValid(owner)&&identityFromPage()?.id===owner;
+  const meta=valid?readLogSyncMeta(owner):{},success=Number(meta.lastSuccess)||0;
+  const stamp=t=>new Date(t).toISOString().slice(0,19).replace('T',' ')+' TCT';
+  const last='Last successful sync: '+(success>0&&success<=now?stamp(success):'Not yet');
+  let next='Next auto sync: ';
+  if(!valid||!readSavedLogKey(owner))next+='Off (no saved key)';
+  else if(!scopedLogBounds(year,now,'hourly'))next+='Outside event';
+  else if(logBusy||logRunningJob?.account===owner||meta.token&&Number(meta.leaseUntil)>now)next+='Sync in progress';
+  else{
+   const due=nextHourlyLogAt(owner,year,meta),cooldown=Math.max(Number(meta.rateUntil)||0,Number(readLocal('northstar-api-cooldown-v148'))||0),seconds=Math.max(0,Math.ceil((Math.max(due,cooldown)-now)/1000));
+   const pad=n=>String(n).padStart(2,'0');
+   next+=seconds?pad(Math.floor(seconds/3600))+':'+pad(Math.floor(seconds/60)%60)+':'+pad(seconds%60)+(cooldown>now?' (API cooldown)':''):'Due (waiting for scheduled check)';
+  }
+  if(lastNode.textContent!==last)lastNode.textContent=last;
+  if(nextNode.textContent!==next)nextNode.textContent=next;
  }
  function requestLogSync(mode,year=selectedLogYear(),info=null){
   const account=accountId,key=readSavedLogKey(account);
@@ -7229,7 +7293,7 @@
   if(meta.token&&Number(meta.leaseUntil)>now){logSyncSummary(job.mode==='hourly'&&meta.lastSuccess?'Synced · another tab checking logs':'Sync queued · another tab is syncing');return;}
   logDraining=true;logRunningJob=job;logSyncJobs.delete(job.id);lastLocalLogAttempt.set(job.id,now);
   try{await maybeSyncLogs(false,job.info,job.mode,job.year);}catch(_){/* keep verified inventory; next hourly check handles failures */}
-  finally{lastLocalLogAttempt.set(job.id,Date.now());logDraining=false;logRunningJob=null;}
+  finally{lastLocalLogAttempt.set(job.id,Date.now());logDraining=false;logRunningJob=null;if(typeof refreshLogTiming==='function'&&typeof $==='function')refreshLogTiming();}
   if(logSyncJobs.size)void drainLogSync();
  }
  function pollLogSync(){
@@ -7293,6 +7357,8 @@
  document.addEventListener('visibilitychange',pollLogSync);
  window.addEventListener('pageshow',pollLogSync);
  setInterval(pollLogSync,60000);
+ // Display only: no API calls, no rescheduling, no work when inventory is closed.
+ setInterval(()=>{if(logPageVisible()&&$('inventory-toggle')?.getAttribute('aria-expanded')==='true')safeTask('Sync timing',refreshLogTiming);},1000);
  installResponseObserver();
  // Published version notice: only the public repository metadata, never game data.
  const updateInstallUrl='https://github.com/campbell996/Christmas_Town_NorthStar/raw/refs/heads/main/Christmas_Town_NorthStar.user.js';
